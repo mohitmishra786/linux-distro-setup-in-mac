@@ -107,6 +107,7 @@ func TestRejectedFiles(t *testing.T) {
 func TestHomeDirectoryIsNotCopied(t *testing.T) {
 	root := tree(t, ".", "hello.c")
 	t.Setenv("HOME", root)
+	t.Setenv("USERPROFILE", root) // Windows
 	if _, err := Files(Location{}, []string{"hello.c"}, nil, nil); err == nil || !strings.Contains(err.Error(), "--project") {
 		t.Errorf("got %v", err)
 	}

@@ -12,3 +12,11 @@
 ## Decided during the work
 
 Each entry names the choice and the reason.
+
+1. **The project** is the nearest directory with a `distrolab.toml` or a Git repository, else the file's own directory. Headers and modules are usually found inside it, and copying more would be slow.
+2. **`diff` does not fail on differences** unless `--fail-on-difference` is given. Differences are what the user asked to see. Status 1 stays free for programs that fail.
+3. **`check` uses the plain image**, without a compiler, because that is what a user of the program has.
+4. **CentOS 7 is dropped.** Its support ended on 2024-06-30 and its package mirrors are gone. Rocky, AlmaLinux and Oracle Linux cover that family.
+5. **Gentoo has only C and C++.** Its image holds GCC. Other compilers would have to be built from source, which takes far longer than a run should.
+6. **Rolling releases have no end-of-life date.** Their base image is pinned, but the packages are those of the day the local image is built, because their mirrors keep no old versions.
+7. **openSUSE Leap is pinned to 16.1** instead of `latest`, so that a new release is a visible change in this repository.

@@ -74,6 +74,7 @@ type Report struct {
 	Version string   `json:"distrolab_version"`
 	Engine  Engine   `json:"engine"`
 	Project string   `json:"project"`
+	Dir     string   `json:"directory"` // relative to project, "./main.c" in an error message starts here
 	Files   []string `json:"files,omitempty"`
 	Command []string `json:"command,omitempty"`
 	Passed  bool     `json:"passed"`

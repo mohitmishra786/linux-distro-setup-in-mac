@@ -1,0 +1,99 @@
+name: Install
+
+# Installs a published release in every documented way. Run it after the Homebrew
+# formula and the Scoop manifest are updated.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version that has to be installed, such as 1.1.0
+        required: true
+  schedule:
+    - cron: "17 5 1 * *"
+
+permissions:
+  contents: read
+
+env:
+  WANT: ${{ inputs.version }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  go:
+    name: go install (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - run: go install github.com/mohitmishra786/distrolab/cmd/distrolab@latest
+      - run: |
+          "$(go env GOPATH)/bin/distrolab" --version | tee version
+          grep -F "${WANT:-.}" version
+
+  homebrew:
+    name: Homebrew (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-24.04]
+    steps:
+      - name: Install
+        run: |
+          eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install mohitmishra786/tap/distrolab
+          brew test mohitmishra786/tap/distrolab
+          distrolab --version | tee version
+          grep -F "${WANT:-.}" version
+
+  scoop:
+    name: Scoop
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Install
+        shell: pwsh
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile install.ps1
+          ./install.ps1 -RunAsAdmin
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop bucket add mohitmishra786 https://github.com/mohitmishra786/scoop-bucket
+          scoop install mohitmishra786/distrolab
+          $version = distrolab --version
+          $version
+          if (-not "$version".Contains($env:WANT)) { exit 1 }
+
+  archive:
+    name: Archive and checksum (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          tag=v$WANT
+          if [ -z "$WANT" ]; then
+            tag=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("v"))][0]')
+          fi
+          gh release download "$tag" --pattern "*_linux_$(dpkg --print-architecture).tar.gz" --pattern checksums.txt
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf distrolab_*.tar.gz distrolab
+          ./distrolab --version | grep -F "${tag#v}"
+          ./distrolab doctor

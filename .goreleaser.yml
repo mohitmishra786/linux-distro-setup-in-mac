@@ -1,0 +1,71 @@
+version: 2
+
+project_name: distrolab
+
+git:
+  # The VS Code extension has its own releases.
+  ignore_tags:
+    - "extension-v*"
+
+builds:
+  - main: ./cmd/distrolab
+    binary: distrolab
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/mohitmishra786/distrolab/internal/cli.version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+# The Homebrew formula and the Scoop manifest are written to dist and not
+# uploaded, because this repository holds no token for the other two.
+brews:
+  - name: distrolab
+    homepage: https://github.com/mohitmishra786/distrolab
+    description: Build and run a program on several Linux distributions
+    license: MIT
+    skip_upload: true
+    repository:
+      owner: mohitmishra786
+      name: homebrew-tap
+    directory: Formula
+    install: bin.install "distrolab"
+    test: assert_match version.to_s, shell_output("#{bin}/distrolab --version")
+
+scoops:
+  - name: distrolab
+    homepage: https://github.com/mohitmishra786/distrolab
+    description: Build and run a program on several Linux distributions
+    license: MIT
+    skip_upload: true
+    repository:
+      owner: mohitmishra786
+      name: scoop-bucket
+    directory: bucket
+
+release:
+  github:
+    owner: mohitmishra786
+    name: distrolab

@@ -25,13 +25,16 @@ func TestEntriesAreComplete(t *testing.T) {
 			t.Errorf("%s is listed twice", d.Name)
 		}
 		seen[d.Name] = true
-		if d.Title == "" || d.Image == "" || d.Tag == "" || d.PackageManager == "" || d.EndOfLife.IsZero() {
+		if d.Title == "" || d.Image == "" || d.Tag == "" || d.PackageManager == "" {
 			t.Errorf("%s has an empty field: %+v", d.Name, d)
+		}
+		if d.EndOfLife.IsZero() != d.Rolling {
+			t.Errorf("%s needs either an end of life or rolling = true", d.Name)
 		}
 		if !digest.MatchString(d.Digest) {
 			t.Errorf("%s has the digest %q", d.Name, d.Digest)
 		}
-		if !strings.Contains(d.Install, "{packages}") {
+		if len(d.Toolchains) > 0 && !strings.Contains(d.Install, "{packages}") {
 			t.Errorf("%s has an install command without {packages}", d.Name)
 		}
 		// The old Gentoo setup hid its errors this way.
@@ -51,7 +54,7 @@ func TestEntriesAreComplete(t *testing.T) {
 				t.Errorf("%s has the unknown toolchain %q", d.Name, name)
 			}
 		}
-		if len(d.Toolchains["c"]) == 0 {
+		if !d.Provides("c") {
 			t.Errorf("%s has no C toolchain", d.Name)
 		}
 	}
@@ -103,5 +106,30 @@ func TestLocalImageFollowsTheRecipe(t *testing.T) {
 	d.Digest = "sha256:" + strings.Repeat("0", 64)
 	if d.LocalImage("c", "arm64") == before {
 		t.Error("a new digest did not change the image name")
+	}
+}
+
+func TestToolchains(t *testing.T) {
+	dists, err := load(t).Select([]string{"gentoo", "alpine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gentoo, alpine := dists[0], dists[1]
+	if !gentoo.Provides("c") || gentoo.Provides("rust") || strings.Contains(gentoo.Containerfile("c"), "emerge") {
+		t.Errorf("gentoo: got\n%s", gentoo.Containerfile("c"))
+	}
+	for toolchain, want := range map[string]int{NoToolchain: 0, "c": 1, "go": 2} {
+		if got := strings.Count(alpine.Containerfile(toolchain), "RUN apk add"); got != want {
+			t.Errorf("alpine %s: %d installations, want %d", toolchain, got, want)
+		}
+	}
+}
+
+func TestRollingReleasesDoNotExpire(t *testing.T) {
+	if (Distribution{Rolling: true}).Expired(time.Now()) {
+		t.Error("a rolling release expired")
+	}
+	if !(Distribution{EndOfLife: time.Now().Add(-time.Hour)}).Expired(time.Now()) {
+		t.Error("an old release did not expire")
 	}
 }

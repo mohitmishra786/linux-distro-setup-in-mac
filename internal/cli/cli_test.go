@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mohitmishra786/distrolab/internal/catalog"
 	"github.com/mohitmishra786/distrolab/internal/report"
 )
 
@@ -22,7 +23,7 @@ import (
 // where there is no engine, such as the hosted macOS runners.
 
 func TestMain(m *testing.M) {
-	if filepath.Base(os.Args[0]) == "docker" {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "docker" {
 		os.Exit(fakeEngine(os.Args[1:]))
 	}
 	os.Exit(m.Run())
@@ -114,7 +115,11 @@ func setup(t *testing.T, scenario string, files ...string) (calls func() [][]str
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(self, filepath.Join(bin, "docker")); err != nil {
+	name := "docker"
+	if strings.HasSuffix(self, ".exe") {
+		name += ".exe"
+	}
+	if err := os.Symlink(self, filepath.Join(bin, name)); err != nil {
 		t.Fatal(err)
 	}
 	log := filepath.Join(bin, "log")
@@ -152,6 +157,26 @@ func distrolab(args ...string) (status int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	status = Main(context.Background(), args, &out, &errOut)
 	return status, out.String(), errOut.String()
+}
+
+// known returns how many distributions are in the list, in the default set, and
+// in the default set for the stand-in engine's architecture.
+func known(t *testing.T) (all, defaults, native int) {
+	t.Helper()
+	list, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range list.Distributions {
+		all++
+		if d.Default {
+			defaults++
+			if d.Supports("arm64") {
+				native++
+			}
+		}
+	}
+	return all, defaults, native
 }
 
 func count(calls [][]string, command string) int {
@@ -219,10 +244,17 @@ func TestOneFailureNamesTheDistribution(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("%v in %s", err, stdout)
 	}
-	if got.Schema != report.Schema || got.Passed || len(got.Results) != 4 || got.Engine.Arch != "arm64" {
+	_, defaults, _ := known(t)
+	if got.Schema != report.Schema || got.Passed || len(got.Results) != defaults || got.Engine.Arch != "arm64" {
 		t.Errorf("got %+v", got)
 	}
 	for _, r := range got.Results {
+		if r.Distribution == "arch" {
+			if r.Status != report.Unavailable || r.Reason != "the image exists only for amd64" {
+				t.Errorf("got %+v", r)
+			}
+			continue
+		}
 		want := report.Pass
 		if r.Distribution == "alpine" {
 			want = report.Fail
@@ -294,7 +326,7 @@ func TestContainersAreIsolatedAndRemoved(t *testing.T) {
 	}
 	slices.Sort(started)
 	slices.Sort(removed)
-	if len(started) != 4 || !slices.Equal(started, removed) {
+	if _, _, native := known(t); len(started) != native || !slices.Equal(started, removed) {
 		t.Errorf("started %q, removed %q", started, removed)
 	}
 }
@@ -390,8 +422,13 @@ func TestListJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil || status != 0 {
 		t.Fatalf("status %d, %v in %s", status, err, stdout)
 	}
-	if len(got.Distributions) != 4 || len(got.Distributions[0].Ready) != 3 {
+	if all, _, _ := known(t); len(got.Distributions) != all || len(got.Distributions[0].Ready) != 3 {
 		t.Errorf("got %+v", got)
+	}
+	for _, d := range got.Distributions {
+		if rolling := d.Name == "arch" || d.Name == "kali" || d.Name == "gentoo" || d.Name == "opensuse-tumbleweed"; rolling != (d.EndOfLife == "") {
+			t.Errorf("%s: supported until %q", d.Name, d.EndOfLife)
+		}
 	}
 }
 
@@ -499,8 +536,10 @@ func TestOtherFormats(t *testing.T) {
 	var suite struct {
 		Tests    int `xml:"tests,attr"`
 		Failures int `xml:"failures,attr"`
+		Skipped  int `xml:"skipped,attr"`
 	}
-	if err := xml.Unmarshal([]byte(stdout), &suite); err != nil || suite.Tests != 4 || suite.Failures != 1 {
+	_, defaults, native := known(t)
+	if err := xml.Unmarshal([]byte(stdout), &suite); err != nil || suite.Tests != defaults || suite.Failures != 1 || suite.Skipped != defaults-native {
 		t.Errorf("junit: %v, %+v in\n%s", err, suite, stdout)
 	}
 }

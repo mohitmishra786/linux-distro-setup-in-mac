@@ -2,18 +2,26 @@
 
 DistroLab answers one question: does this program build and behave the same on every Linux distribution?
 
-This repository holds two versions. The `distrolab` command below is new and not released yet. The Docker Compose setup and the VS Code extension 1.0.7, described [further down](#linux-distro-testing-environment), are the old version.
+This repository holds two versions. The `distrolab` command below is new. The Docker Compose setup and the VS Code extension 1.0.7, described [further down](#linux-distro-testing-environment), are the old version.
 
 ## The distrolab command
 
-It needs Docker or Podman. To build it, use Go 1.26 or newer:
+It needs Docker or Podman. Install it in one of these ways:
 
 ```bash
-go build ./cmd/distrolab
+brew install mohitmishra786/tap/distrolab                            # macOS and Linux
+go install github.com/mohitmishra786/distrolab/cmd/distrolab@latest  # Go 1.26 or newer
 ```
 
+```powershell
+scoop bucket add mohitmishra786 https://github.com/mohitmishra786/scoop-bucket
+scoop install mohitmishra786/distrolab
+```
+
+The [releases](https://github.com/mohitmishra786/distrolab/releases) have archives for Linux, macOS and Windows, with checksums.
+
 ```text
-$ ./distrolab run testdata/libc/libc.c
+$ distrolab run testdata/libc/libc.c
 DISTRIBUTION   ARCH   RESULT  TIME   COMPILER
 ubuntu-24.04   arm64  pass    2.19s  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
 debian-stable  arm64  pass    1.96s  gcc (Debian 14.2.0-19) 14.2.0
@@ -26,8 +34,6 @@ Output on ubuntu-24.04, debian-stable, fedora:
 Output on alpine:
     not glibc
 ```
-
-The rest of this page writes `distrolab` for the program, wherever you put it.
 
 | Command | What it does |
 |---|---|
@@ -44,6 +50,14 @@ The rest of this page writes `distrolab` for the program, wherever you put it.
 `distrolab run --help` lists the options. `--on` chooses distributions and `--arch` the architecture. `--format` writes `text`, `json`, `markdown` or `junit`.
 
 The first run on a distribution builds an image with the compiler and needs the network. Later runs reuse it.
+
+### Distributions
+
+A run uses these unless `--on` or `distrolab.toml` says otherwise: `ubuntu-24.04`, `ubuntu-26.04`, `debian-stable`, `fedora`, `opensuse-leap`, `rocky`, `arch` and `alpine`.
+
+Available with `--on`: `ubuntu-22.04`, `opensuse-tumbleweed`, `almalinux`, `oraclelinux`, `amazonlinux`, `kali` and `gentoo`.
+
+All have C, C++, Rust and Go from the distribution's own packages, except Gentoo, which has only C and C++. All exist for x86-64 and Arm64, except Arch Linux, which publishes only an x86-64 image. CI tests each one on both architectures. The base images are pinned by digest in [distributions.toml](internal/catalog/distributions.toml).
 
 ### What differs
 
@@ -107,6 +121,8 @@ Run `distrolab doctor` first. It tries what every run needs and says how to fix 
 **What counts as the project.** The nearest directory around the file that has a `distrolab.toml` or is a Git repository, or else the file's own directory. All of it is copied into each container. `--project` names another directory.
 
 **Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C. A distribution that lacks the compiler, or has no image for the architecture, is shown as "not available" and does not fail the run. `--strict` makes it fail.
+
+**For programs that call DistroLab.** `--format json` prints one object, and `schema` in it goes up when a field changes its meaning. With `DISTROLAB_STOP_WITH_STDIN=1` in the environment, closing the standard input works like Ctrl-C, also on Windows.
 
 # Linux Distro Testing Environment
 
