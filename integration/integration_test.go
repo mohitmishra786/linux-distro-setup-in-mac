@@ -291,15 +291,23 @@ func TestBuildProducts(t *testing.T) {
 	}
 }
 
-// A project directory has at most one run in these tests, so the containers that
-// mount it belong to that run.
+// containers lists the containers that mount project. The tests give each project
+// directory to one run at a time, so they belong to that run.
 func containers(t *testing.T, project string) []string {
 	t.Helper()
-	out, err := exec.Command(engine, "ps", "--all", "--quiet", "--filter", "volume="+project).Output()
+	out, err := exec.Command(engine, "ps", "--all", "--quiet", "--filter", "label=distrolab=container").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Fields(string(out))
+	var found []string
+	for _, id := range strings.Fields(string(out)) {
+		// Other tests remove their containers meanwhile, so an error is normal.
+		mounts, err := exec.Command(engine, "inspect", "--format", "{{range .Mounts}}{{println .Source}}{{end}}", id).Output()
+		if err == nil && slices.Contains(strings.Split(string(mounts), "\n"), project) {
+			found = append(found, id)
+		}
+	}
+	return found
 }
 
 func TestInterruptLeavesNoContainers(t *testing.T) {
@@ -314,12 +322,15 @@ func TestInterruptLeavesNoContainers(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, "hang.c"), string(source))
 
+	results(t, dir, 0, "--", "true") // builds the images if they are missing
+
 	cmd := exec.Command(binary, "run", "--on", on, "hang.c")
 	cmd.Dir = dir
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(4 * time.Minute); len(containers(t, dir)) == 0; time.Sleep(200 * time.Millisecond) {
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	for deadline := time.Now().Add(time.Minute); len(containers(t, dir)) == 0; time.Sleep(200 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("no container appeared")
 		}
