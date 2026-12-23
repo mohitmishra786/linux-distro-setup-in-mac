@@ -1,4 +1,10 @@
 {
   "version": "1.1.0",
-  "sha256": {}
+  "sha256": {
+    "distrolab_1.1.0_darwin_amd64.tar.gz": "87027a0dcfb0711cc0038ade71097391b6fdabc44032e7b348daaa874c61ecc1",
+    "distrolab_1.1.0_darwin_arm64.tar.gz": "e9996ad27dc073a23d571fc498d2efcfc0a19a42241d5f0eff60b095a0c68faa",
+    "distrolab_1.1.0_linux_amd64.tar.gz": "30abea335415c184238d4b6f3a1cfcf829e05fc2c617a0e95db2cb4e47a34534",
+    "distrolab_1.1.0_linux_arm64.tar.gz": "6965263e66a7eb64aa49860c44a19535a184a18c7e28ae365fbe7170816fa4cf",
+    "distrolab_1.1.0_windows_amd64.zip": "e83a3d8959530c0156922b30af86f57c469c1bf6ff2e68185fbc471d2a1b9ac3"
+  }
 }
