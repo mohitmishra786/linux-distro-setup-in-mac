@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mohitmishra786/distrolab/internal/catalog"
+	"github.com/mohitmishra786/distrolab/internal/elfinfo"
 	"github.com/mohitmishra786/distrolab/internal/engine"
 	"github.com/mohitmishra786/distrolab/internal/project"
 	"github.com/mohitmishra786/distrolab/internal/report"
@@ -31,6 +34,8 @@ type Options struct {
 	PIDs    int
 	Network bool
 	Output  string // host directory for build products, empty to discard them
+	Inspect bool   // read the ELF file afterwards
+	Binary  string // the ELF file a command leaves, relative to its directory
 	Log     func(format string, args ...any)
 }
 
@@ -167,7 +172,56 @@ func (j *job) run(ctx context.Context) report.Result {
 		}
 		r.Output = dir
 	}
+	if j.Inspect {
+		r.Documentation = j.dist.CompilerDefaults
+		info, err := j.inspect(ctx)
+		if err != nil && status == report.Pass {
+			return finish(report.Fail, "%v", err)
+		}
+		r.ELF = info
+	}
 	return finish(status, "%s", reason)
+}
+
+// inspect reads the program's ELF file. A command without --binary has none.
+func (j *job) inspect(ctx context.Context) (*elfinfo.Info, error) {
+	file := "/out/" + j.target.Output
+	if len(j.target.Files) == 0 {
+		if j.Binary == "" {
+			return nil, nil
+		}
+		file = path.Join("/work", j.target.Dir, j.Binary)
+	}
+	tmp, err := os.CreateTemp("", "distrolab-elf-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if err := j.readFile(ctx, file, tmp); err != nil {
+		return nil, fmt.Errorf("cannot read %s: %w", file, err)
+	}
+	info, err := elfinfo.Read(tmp)
+	if err != nil {
+		return nil, fmt.Errorf("%s is not a readable ELF file: %w", file, err)
+	}
+	return info, nil
+}
+
+// readFile copies a file out of the container. It follows symbolic links, which
+// the engines' cp commands treat in different ways.
+func (j *job) readFile(ctx context.Context, file string, to io.Writer) error {
+	ctx, cancel := context.WithTimeout(ctx, setupTime)
+	defer cancel()
+	var stderr limitedBuffer
+	status, err := j.engine.Exec(ctx, j.container, "root", "/", to, &stderr, "cat", file)
+	if err != nil {
+		return err
+	}
+	if status != 0 {
+		return errors.New(strings.TrimSpace(stderr.String()))
+	}
+	return nil
 }
 
 func (j *job) ensureImage(ctx context.Context, image, toolchain string) error {

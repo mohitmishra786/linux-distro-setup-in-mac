@@ -7,7 +7,8 @@
 # install is the command that installs packages. {packages} is replaced with the
 # names listed under toolchains. A toolchain that is not listed is reported as
 # "not available" for that distribution. end_of_life is the end of the vendor's
-# regular support, from https://endoflife.date.
+# regular support, from https://endoflife.date. compiler_defaults is a page about
+# the options the compiler uses by default, where one was found.
 
 checked = 2026-12-24
 
@@ -21,6 +22,7 @@ architectures = ["amd64", "arm64"]
 package_manager = "apt"
 install = "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} && rm -rf /var/lib/apt/lists/*"
 end_of_life = 2029-05-31
+compiler_defaults = "https://documentation.ubuntu.com/security/security-features/process-memory/compiler-flags/"
 default = true
 [distribution.toolchains]
 c = ["gcc", "g++", "libc6-dev", "make"]
@@ -37,6 +39,7 @@ architectures = ["amd64", "arm64"]
 package_manager = "apt"
 install = "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} && rm -rf /var/lib/apt/lists/*"
 end_of_life = 2028-08-09
+compiler_defaults = "https://wiki.debian.org/Hardening"
 default = true
 [distribution.toolchains]
 c = ["gcc", "g++", "libc6-dev", "make"]
@@ -53,6 +56,7 @@ architectures = ["amd64", "arm64"]
 package_manager = "dnf"
 install = "dnf install -y --setopt=install_weak_deps=False {packages} && dnf clean all"
 end_of_life = 2027-12-08
+compiler_defaults = "https://developers.redhat.com/blog/2018/03/21/compiler-and-linker-flags-gcc"
 default = true
 [distribution.toolchains]
 c = ["gcc", "gcc-c++", "glibc-devel", "make"]
@@ -69,6 +73,7 @@ architectures = ["amd64", "arm64"]
 package_manager = "apk"
 install = "apk add --no-cache {packages}"
 end_of_life = 2028-11-01
+compiler_defaults = "https://github.com/alpinelinux/aports/blob/master/main/gcc/APKBUILD"
 default = true
 [distribution.toolchains]
 c = ["gcc", "g++", "musl-dev", "make"]

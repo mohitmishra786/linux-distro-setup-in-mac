@@ -293,6 +293,87 @@ func TestBuildProducts(t *testing.T) {
 	}
 }
 
+// compare calls "distrolab diff" and returns the report.
+func compare(t *testing.T, dir string, args ...string) report.Report {
+	t.Helper()
+	status, stdout, stderr := run(t, dir, append([]string{"diff", "--on", on, "--format", "json"}, args...)...)
+	var r report.Report
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil || status != 0 {
+		t.Fatalf("exit status %d, %v\n%s%s", status, err, stdout, stderr)
+	}
+	return r
+}
+
+func TestDiffReadsTheProgram(t *testing.T) {
+	t.Parallel()
+	for _, r := range compare(t, filepath.Join(testdata, "languages"), "hello.c").Results {
+		if r.ELF == nil || r.ELF.Arch != r.Arch || r.ELF.Sections[".text"] == 0 || len(r.ELF.Libraries) == 0 {
+			t.Errorf("%s: got %+v", r.Distribution, r.ELF)
+		}
+		if musl := r.ELF.LibC() == "musl"; musl != (r.Distribution == "alpine") || musl != (r.ELF.Glibc == "") {
+			t.Errorf("%s: got the C library %s and glibc %q", r.Distribution, r.ELF.LibC(), r.ELF.Glibc)
+		}
+	}
+}
+
+func TestDiffOfACommand(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "app.c"), "int main(void) { return 0; }\n")
+	write(t, filepath.Join(dir, "distrolab.toml"), "command = [\"make\"]\nbinary = \"app\"\n")
+	write(t, filepath.Join(dir, "Makefile"), "app: app.c\n\tgcc -o $@ $<\n")
+	for _, r := range compare(t, dir).Results {
+		if r.ELF == nil || r.Build != nil {
+			t.Errorf("%s: got %+v", r.Distribution, r)
+		}
+	}
+}
+
+// TestDefaultSet checks the differences this project started from. It needs the
+// whole default set, so CI runs it in a job of its own. When a distribution
+// changes its defaults this test fails, and the table has to be updated.
+func TestDefaultSet(t *testing.T) {
+	want := map[string]struct {
+		typ, libc      string
+		bindNow, stack bool
+	}{
+		"ubuntu-24.04":  {"PIE", "glibc", true, true},
+		"debian-stable": {"PIE", "glibc", false, false},
+		"alpine":        {"PIE", "musl", true, true},
+		"fedora":        {"not PIE", "glibc", false, false},
+	}
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "buffer.c"), `#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    char text[64];
+    strcpy(text, argc > 1 ? argv[1] : "hello");
+    puts(text);
+}
+`)
+	r := compare(t, dir, "buffer.c")
+	seen := 0
+	for _, res := range r.Results {
+		w, ok := want[res.Distribution]
+		if !ok {
+			continue
+		}
+		seen++
+		e := res.ELF
+		if e.Type != w.typ || e.LibC() != w.libc || e.BindNow != w.bindNow || e.StackProtector != w.stack {
+			t.Errorf("%s: got %s, %s, immediate binding %v, stack protector %v, want %+v",
+				res.Distribution, e.Type, e.LibC(), e.BindNow, e.StackProtector, w)
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("only %d of the %d distributions were tested", seen, len(want))
+	}
+	if !report.Unexpected(r.Properties) {
+		t.Error("no difference was reported")
+	}
+}
+
 // containers lists the containers that mount project. The tests give each project
 // directory to one run at a time, so they belong to that run.
 func containers(t *testing.T, project string) []string {

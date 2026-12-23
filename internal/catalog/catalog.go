@@ -36,6 +36,10 @@ type Distribution struct {
 	EndOfLife      time.Time           `toml:"end_of_life"`
 	Default        bool                `toml:"default"`
 	Toolchains     map[string][]string `toml:"toolchains"`
+
+	// CompilerDefaults is a page about the options this distribution's
+	// compiler uses by default. It is empty when none was found.
+	CompilerDefaults string `toml:"compiler_defaults"`
 }
 
 // Catalog is the whole data file.
