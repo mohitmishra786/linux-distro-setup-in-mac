@@ -45,7 +45,7 @@ The first run on a distribution builds an image with the compiler and needs the 
 
 **What counts as the project.** The Git repository around the file, or the file's own directory when there is none. All of it is copied into each container. `--project` names another directory.
 
-**Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C.
+**Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C. A distribution that lacks the compiler, or has no image for the architecture, is shown as "not available" and does not fail the run. `--strict` makes it fail.
 
 # Linux Distro Testing Environment
 

@@ -1,9 +1,14 @@
-# Open questions
+# Questions and decisions
 
-Each question has a proposed answer. Work continues on that answer until it is changed.
+## Decided by the maintainer, 2026-12-24
 
-1. **Should the repository be renamed to `distrolab`?** Proposed: yes, before release 0.2.0. The tool also runs on Linux, and GitHub redirects the old address. The Go module path contains the repository name, so a rename after the release would break `go install` for the old path.
-2. **What is the exit status when a distribution lacks the toolchain?** Proposed: "not available" does not fail the run, as long as at least one distribution passed. When no distribution could be tested, the status is 1.
-3. **What is the exit status after Ctrl-C?** Proposed: 130, the usual value for an interrupted program. The four planned values do not cover this case.
-4. **One image per distribution, or one per distribution and toolchain?** Proposed: one per toolchain, sharing the C layer. Someone who only compiles C then does not download Rust and Go.
-5. **May the issues in `docs/issue-triage.md` be closed as proposed?** The document gives a reason for each.
+1. The repository is named `distrolab`. GitHub redirects the old address.
+2. A distribution without the toolchain does not fail a run in which another one passed. When none could be tested, the status is 1. `--strict` makes "not available" a failure.
+3. Ctrl-C gives the exit status 130.
+4. There is one image per distribution and toolchain, and they share the C layer.
+5. The issues are closed as `docs/issue-triage.md` proposed.
+6. The first release of the command is v1.1.0. The tags v1.0.0 to v1.0.7 exist and the Go module proxy lists them, so a lower number would never be "latest". Extension releases use the tag prefix `extension-v`.
+
+## Decided during the work
+
+Each entry names the choice and the reason.

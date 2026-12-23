@@ -1,4 +1,4 @@
-module github.com/mohitmishra786/linux-distro-setup-in-mac
+module github.com/mohitmishra786/distrolab
 
 go 1.26.0
 

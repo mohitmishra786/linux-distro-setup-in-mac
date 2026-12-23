@@ -72,15 +72,19 @@ type Report struct {
 }
 
 // AllPassed reports whether the run counts as a success: something passed and
-// nothing failed. A distribution without the toolchain does not fail the run,
-// but a run in which no distribution was tested is not a success.
-func AllPassed(results []Result) bool {
+// nothing failed. A distribution without the toolchain does not fail the run
+// unless strict is set, but a run in which no distribution was tested is not a
+// success.
+func AllPassed(results []Result, strict bool) bool {
 	passed := false
 	for _, r := range results {
 		switch r.Status {
 		case Pass:
 			passed = true
 		case Unavailable:
+			if strict {
+				return false
+			}
 		default:
 			return false
 		}

@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/cli"
+	"github.com/mohitmishra786/distrolab/internal/cli"
 )
 
 func main() {

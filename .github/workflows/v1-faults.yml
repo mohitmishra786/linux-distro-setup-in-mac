@@ -4,7 +4,12 @@ name: Version 1 faults
 # source from git history. It runs only when the reproduction itself changes.
 on:
   push:
-    branches: [cli]
+    branches: [main]
+    paths:
+      - tests/v1-faults/**
+      - .github/workflows/v1-faults.yml
+  pull_request:
+    branches: [main]
     paths:
       - tests/v1-faults/**
       - .github/workflows/v1-faults.yml
