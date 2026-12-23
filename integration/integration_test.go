@@ -374,6 +374,71 @@ int main(int argc, char **argv) {
 	}
 }
 
+// check calls "distrolab check" and returns the result of each distribution.
+func check(t *testing.T, on, dir string, want int, args ...string) map[string]report.Result {
+	t.Helper()
+	status, stdout, stderr := run(t, dir, append([]string{"check", "--on", on, "--format", "json"}, args...)...)
+	var r report.Report
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil || status != want {
+		t.Fatalf("exit status %d, want %d, %v\n%s%s", status, want, err, stdout, stderr)
+	}
+	out := map[string]report.Result{}
+	for _, res := range r.Results {
+		out[res.Distribution] = res
+	}
+	return out
+}
+
+func TestCheckAProgramWhereItWasBuilt(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, built := range results(t, filepath.Join(testdata, "languages"), 0, "--output", filepath.Join(dir, "out"), "hello.c") {
+		r := check(t, built.Distribution, built.Output, 0, "hello")[built.Distribution]
+		if r.Reason != "started" || len(r.Missing) > 0 || r.Run.Stdout != "hello --version\n" {
+			t.Errorf("%s: got %q, missing %v, output %q", built.Distribution, r.Reason, r.Missing, r.Run.Stdout)
+		}
+	}
+}
+
+func TestCheckACrash(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, built := range results(t, testdata, 1, "--output", filepath.Join(dir, "out"), "crash/crash.c") {
+		r := check(t, built.Distribution, built.Output, 1, "crash")[built.Distribution]
+		if !strings.HasPrefix(r.Reason, "started, then the program was ended by SIGSEGV") {
+			t.Errorf("%s: got %q", built.Distribution, r.Reason)
+		}
+	}
+}
+
+// TestDefaultSetNewerGlibc builds a program on Fedora that needs glibc 2.42.
+func TestDefaultSetNewerGlibc(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out")
+	if status, stdout, stderr := run(t, testdata, "run", "--on", "fedora", "--output", out, "newglibc/gettid.c"); status != 0 {
+		t.Fatalf("exit status %d\n%s%s", status, stdout, stderr)
+	}
+	built, err := filepath.Glob(filepath.Join(out, "fedora-*"))
+	if err != nil || len(built) != 1 {
+		t.Fatalf("got %v, %v", built, err)
+	}
+	got := check(t, "fedora,debian-stable,alpine", built[0], 1, "gettid")
+
+	if r := got["fedora"]; r.Status != report.Pass {
+		t.Errorf("fedora: got %+v", r)
+	}
+	debian := got["debian-stable"]
+	if debian.Status != report.Fail || len(debian.Missing) != 1 ||
+		debian.Missing[0].Name != "GLIBC_2.42" || !slices.Equal(debian.Missing[0].Symbols, []string{"pthread_gettid_np"}) ||
+		!strings.Contains(debian.Run.Stderr, "GLIBC_2.42") {
+		t.Errorf("debian-stable: got %q, missing %+v", debian.Reason, debian.Missing)
+	}
+	alpine := got["alpine"]
+	if alpine.Status != report.Fail || !strings.HasPrefix(alpine.Reason, "will not start: the dynamic loader /lib") {
+		t.Errorf("alpine: got %q", alpine.Reason)
+	}
+}
+
 // containers lists the containers that mount project. The tests give each project
 // directory to one run at a time, so they belong to that run.
 func containers(t *testing.T, project string) []string {

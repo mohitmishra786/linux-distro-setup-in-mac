@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mohitmishra786/distrolab/internal/elfinfo"
+	"github.com/mohitmishra786/distrolab/internal/loader"
 )
 
 // Schema is the version of the JSON format. It goes up when a field changes its
@@ -56,6 +57,8 @@ type Result struct {
 
 	ELF           *elfinfo.Info `json:"elf,omitempty"` // the program, when it was compared
 	Documentation string        `json:"compiler_documentation,omitempty"`
+
+	Missing []loader.Missing `json:"missing,omitempty"` // what an existing program lacks here
 }
 
 // Engine names the container engine that was used.
@@ -76,7 +79,8 @@ type Report struct {
 	Passed  bool     `json:"passed"`
 	Results []Result `json:"results"`
 
-	Properties []Property `json:"properties,omitempty"` // set by a comparison
+	Properties []Property    `json:"properties,omitempty"` // set by a comparison
+	Binary     *elfinfo.Info `json:"binary,omitempty"`     // the existing program that was checked
 }
 
 // AllPassed reports whether the run counts as a success: something passed and

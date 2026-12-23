@@ -59,6 +59,11 @@ func Jobs(cpus int, engineMemory, containerMemory int64) int {
 // dists. The error is set when the run was interrupted or the engine stopped
 // answering, not when a distribution failed.
 func Run(ctx context.Context, e *engine.Engine, dists []catalog.Distribution, target *project.Target, o Options) ([]report.Result, error) {
+	return each(ctx, e, dists, o, func(ctx context.Context, j *job) report.Result { return j.run(ctx, target) })
+}
+
+// each calls work for every distribution, as many at once as the options allow.
+func each(ctx context.Context, e *engine.Engine, dists []catalog.Distribution, o Options, work func(context.Context, *job) report.Result) ([]report.Result, error) {
 	id := make([]byte, 4)
 	if _, err := rand.Read(id); err != nil {
 		return nil, err
@@ -77,8 +82,8 @@ func Run(ctx context.Context, e *engine.Engine, dists []catalog.Distribution, ta
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			j := job{engine: e, dist: d, target: target, Options: o, runID: hex.EncodeToString(id), unsure: &unsure}
-			results[i] = j.run(ctx)
+			j := job{engine: e, dist: d, Options: o, runID: hex.EncodeToString(id), unsure: &unsure}
+			results[i] = work(ctx, &j)
 			if ctx.Err() == nil {
 				o.Log("%s: %s", d.Name, results[i].Status)
 			}
@@ -109,46 +114,66 @@ type job struct {
 	unsure    *atomic.Bool
 }
 
-func (j *job) run(ctx context.Context) report.Result {
-	r := report.Result{
+// result starts the result for the job's distribution.
+func (j *job) result() report.Result {
+	return report.Result{
 		Distribution: j.dist.Name,
 		Title:        j.dist.Title,
 		Image:        j.dist.Reference(),
 		Arch:         j.Arch,
 		Emulated:     j.Arch != j.engine.Arch,
 	}
-	finish := func(s report.Status, format string, args ...any) report.Result {
+}
+
+// prepare builds the image if it is missing, starts the container and copies
+// source, which is mounted at mountPoint, to /work. When it returns false, the
+// result says why. The returned function removes the container.
+func (j *job) prepare(ctx context.Context, r *report.Result, toolchain, source, mountPoint string) (stop func(), ok bool) {
+	stop = func() {}
+	fail := func(s report.Status, format string, args ...any) (func(), bool) {
 		r.Status, r.Reason = s, fmt.Sprintf(format, args...)
-		return r
+		return stop, false
 	}
 	if ctx.Err() != nil {
-		return finish(report.Error, "interrupted")
+		return fail(report.Error, "interrupted")
 	}
-	toolchain := j.target.Language.Toolchain
-	if len(j.dist.Toolchains[toolchain]) == 0 {
-		return finish(report.Unavailable, "no %s toolchain for this distribution", toolchain)
+	if toolchain != catalog.NoToolchain && len(j.dist.Toolchains[toolchain]) == 0 {
+		return fail(report.Unavailable, "no %s toolchain for this distribution", toolchain)
 	}
 	if !j.dist.Supports(j.Arch) {
-		return finish(report.Unavailable, "the image exists only for %s, choose it with --arch", strings.Join(j.dist.Architectures, " and "))
+		return fail(report.Unavailable, "the image exists only for %s", strings.Join(j.dist.Architectures, " and "))
 	}
-
 	image := j.dist.LocalImage(toolchain, j.Arch)
 	if err := j.ensureImage(ctx, image, toolchain); err != nil {
 		var build *engine.BuildError
 		if errors.As(err, &build) && strings.Contains(build.Log, "exec format error") {
-			return finish(report.Error, "%s cannot run %s images here, emulation is not set up", j.engine.Name, j.Arch)
+			return fail(report.Error, "%s cannot run %s images here, emulation is not set up", j.engine.Name, j.Arch)
 		}
-		return finish(report.Error, "could not build the image: %v", err)
+		return fail(report.Error, "could not build the image: %v", err)
 	}
-
-	stop, err := j.start(ctx, image)
-	defer stop()
+	stop, err := j.start(ctx, image, source, mountPoint)
 	if err != nil {
-		return finish(report.Error, "could not start the container: %v", err)
+		return fail(report.Error, "could not start the container: %v", err)
 	}
 	if err := j.copyIn(ctx); err != nil {
-		return finish(report.Error, "could not copy the project: %v", err)
+		return fail(report.Error, "could not copy the project: %v", err)
 	}
+	return stop, true
+}
+
+func (j *job) run(ctx context.Context, target *project.Target) report.Result {
+	j.target = target
+	r := j.result()
+	stop, ok := j.prepare(ctx, &r, target.Language.Toolchain, target.Root, "/src")
+	defer stop()
+	if !ok {
+		return r
+	}
+	finish := func(s report.Status, format string, args ...any) report.Result {
+		r.Status, r.Reason = s, fmt.Sprintf(format, args...)
+		return r
+	}
+	var err error
 	if version, err := j.step(ctx, setupTime, j.target.Language.VersionCommand()); err == nil {
 		r.Compiler, _, _ = strings.Cut(version.Stdout, "\n")
 	}
@@ -250,7 +275,7 @@ func (j *job) ensureImage(ctx context.Context, image, toolchain string) error {
 //
 // Neither call can be interrupted. Otherwise an interrupt while the engine is
 // creating the container could leave one behind.
-func (j *job) start(ctx context.Context, image string) (stop func(), err error) {
+func (j *job) start(ctx context.Context, image, source, mountPoint string) (stop func(), err error) {
 	j.container = fmt.Sprintf("distrolab-%s-%s", j.runID, j.dist.Name)
 	stop = func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTime)
@@ -271,7 +296,8 @@ func (j *job) start(ctx context.Context, image string) (stop func(), err error) 
 		RunID:   j.runID,
 		Image:   image,
 		Arch:    j.Arch,
-		Source:  j.target.Root,
+		Source:  source,
+		Target:  mountPoint,
 		Memory:  fmt.Sprint(j.Memory),
 		PIDs:    j.PIDs,
 		Network: j.Network,
@@ -308,15 +334,16 @@ func (j *job) copyIn(ctx context.Context) error {
 
 // step runs one command as the unprivileged user in the project copy.
 func (j *job) step(ctx context.Context, limit time.Duration, command []string) (*report.Step, error) {
+	return j.stepAs(ctx, catalog.User, path.Join("/work", j.target.Dir), limit, command)
+}
+
+// stepAs runs one command as user in dir.
+func (j *job) stepAs(ctx context.Context, user, dir string, limit time.Duration, command []string) (*report.Step, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	dir := "/work"
-	if j.target.Dir != "." {
-		dir += "/" + j.target.Dir
-	}
 	var stdout, stderr limitedBuffer
 	begin := time.Now()
-	status, err := j.engine.Exec(ctx, j.container, catalog.User, dir, &stdout, &stderr, command...)
+	status, err := j.engine.Exec(ctx, j.container, user, dir, &stdout, &stderr, command...)
 	return &report.Step{
 		Command:   command,
 		ExitCode:  status,
@@ -355,7 +382,7 @@ func (j *job) judge(ctx context.Context, what string, s *report.Step, err error)
 // outOfMemory asks the container's control group whether the kernel killed a
 // process for lack of memory.
 func (j *job) outOfMemory(ctx context.Context) bool {
-	s, err := j.step(ctx, setupTime, []string{"cat", "/sys/fs/cgroup/memory.events"})
+	s, err := j.stepAs(ctx, "root", "/", setupTime, []string{"cat", "/sys/fs/cgroup/memory.events"})
 	if err != nil {
 		return false
 	}

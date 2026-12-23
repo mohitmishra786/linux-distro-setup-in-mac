@@ -21,7 +21,7 @@ import (
 	"github.com/mohitmishra786/distrolab/internal/runner"
 )
 
-// runFlags are the options that run and diff share.
+// runFlags are the options of the commands that start containers.
 type runFlags struct {
 	on           []string
 	arch         string
@@ -36,7 +36,7 @@ type runFlags struct {
 	lang         string
 	compilerArgs []string
 
-	verbose bool   // run only
+	verbose bool   // not for diff
 	output  string // run only
 	binary  string // diff only
 
@@ -44,11 +44,11 @@ type runFlags struct {
 }
 
 // engineFlags adds the options that every command with containers has.
-func (f *runFlags) engineFlags(cmd *cobra.Command) {
+func (f *runFlags) engineFlags(cmd *cobra.Command, timeout time.Duration, timeoutUse string) {
 	fl := cmd.Flags()
 	fl.StringSliceVar(&f.on, "on", nil, "distributions to use, separated by commas (default: see distrolab list)")
 	fl.IntVar(&f.jobs, "jobs", 0, "distributions to run at once (default: from the engine's CPUs and memory)")
-	fl.DurationVar(&f.timeout, "timeout", 2*time.Minute, "time limit for the build and again for the run")
+	fl.DurationVar(&f.timeout, "timeout", timeout, timeoutUse)
 	fl.Int64Var(&f.memory, "memory", 2048, "memory limit for each container in MiB")
 	fl.IntVar(&f.pids, "pids", 512, "limit on processes and threads in each container")
 	fl.BoolVar(&f.network, "network", false, "allow network access")
@@ -96,7 +96,7 @@ network access.`,
 			})
 		},
 	}
-	f.engineFlags(cmd)
+	f.engineFlags(cmd, 2*time.Minute, "time limit for the build and again for the run")
 	f.buildFlags(cmd)
 	cmd.Flags().BoolVarP(&f.verbose, "verbose", "v", false, "show commands and the full output of every step")
 	cmd.Flags().StringVar(&f.output, "output", "", "new directory for build products (what a command writes to /out)")
@@ -141,7 +141,7 @@ Differences listed under expected_differences in distrolab.toml never do.`,
 			return nil
 		},
 	}
-	f.engineFlags(cmd)
+	f.engineFlags(cmd, 2*time.Minute, "time limit for the build and again for the run")
 	f.buildFlags(cmd)
 	cmd.Flags().BoolVar(&all, "all", false, "print the properties that are equal too")
 	cmd.Flags().BoolVar(&failOnDifference, "fail-on-difference", false, "exit with status 1 when a property differs that is not expected")

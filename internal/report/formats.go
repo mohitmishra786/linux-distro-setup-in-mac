@@ -141,6 +141,54 @@ func (r *Report) DiffMarkdown(w io.Writer, all bool) error {
 	return err
 }
 
+// CheckText writes where an existing program starts.
+func (r *Report) CheckText(w io.Writer, verbose bool) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s\n\n", strings.Join(r.Files, ", "), r.needs())
+	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "DISTRIBUTION\tARCH\tRESULT\tDETAIL")
+	for _, res := range r.Results {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", res.Distribution, res.arch(), res.Status, res.Reason)
+	}
+	tw.Flush()
+	if verbose {
+		for _, res := range r.Results {
+			fmt.Fprintf(&b, "\n%s:\n", res.Distribution)
+			writeStep(&b, "run", res.Run, true)
+		}
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// CheckMarkdown writes where an existing program starts as a table.
+func (r *Report) CheckMarkdown(w io.Writer) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s\n\n| Distribution | Architecture | Result | Detail |\n|---|---|---|---|\n",
+		cell(strings.Join(r.Files, ", ")), cell(r.needs()))
+	for _, res := range r.Results {
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", res.Distribution, cell(res.arch()), res.Status, cell(res.Reason))
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// needs sums up what the program that is checked asks of a system.
+func (r *Report) needs() string {
+	parts := []string{r.Binary.Arch, r.Binary.Type}
+	if r.Binary.Interpreter != "" {
+		parts = append(parts, r.Binary.LibC())
+	}
+	if r.Binary.Glibc != "" {
+		parts = append(parts, r.Binary.Glibc+" or newer")
+	}
+	s := strings.Join(parts, " ")
+	if len(r.Binary.Libraries) > 0 {
+		s += ", libraries: " + strings.Join(r.Binary.Libraries, ", ")
+	}
+	return s
+}
+
 func (r *Report) shown(all bool) []Property {
 	var out []Property
 	for _, p := range r.Properties {

@@ -20,6 +20,9 @@ var data string
 // Label marks every image and container that DistroLab creates.
 const Label = "distrolab"
 
+// NoToolchain asks for the plain image, as it is without a compiler.
+const NoToolchain = "base"
+
 // User is the unprivileged account that builds and runs programs.
 const User = "distrolab"
 
@@ -107,12 +110,14 @@ func (d Distribution) Supports(arch string) bool { return slices.Contains(d.Arch
 func (d Distribution) Expired(now time.Time) bool { return now.After(d.EndOfLife) }
 
 // Containerfile is the recipe for the local image with a toolchain installed.
-// The C toolchain is always present because Rust and cgo link with it.
+// The C toolchain comes with every other one because Rust and cgo link with it.
 func (d Distribution) Containerfile(toolchain string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "FROM %s\n", d.Reference())
-	fmt.Fprintf(&b, "RUN %s\n", d.installCommand("c"))
-	if toolchain != "c" {
+	if toolchain != NoToolchain {
+		fmt.Fprintf(&b, "RUN %s\n", d.installCommand("c"))
+	}
+	if toolchain != NoToolchain && toolchain != "c" {
 		fmt.Fprintf(&b, "RUN %s\n", d.installCommand(toolchain))
 	}
 	// The account is written directly because useradd and adduser differ
