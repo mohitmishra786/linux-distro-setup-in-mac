@@ -1,0 +1,67 @@
+name: Action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    name: Action (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          command: diff
+          args: --on alpine,debian-stable testdata/libc/libc.c
+      - name: The summary has the table
+        run: grep -F '| c library | musl | glibc |' "$RUNNER_TEMP/distrolab.md"
+      - uses: ./
+        with:
+          args: --on alpine hello.c -- 'two words;$(id)'
+          working-directory: testdata/languages
+      - name: Arguments arrive unchanged
+        run: grep -F 'hello two words;$(id)' "$RUNNER_TEMP/distrolab.md"
+      - uses: ./
+        id: crash
+        continue-on-error: true
+        with:
+          args: --on alpine testdata/crash/crash.c
+      - name: A failing program fails the step and is in the summary
+        run: |
+          test "$OUTCOME" = failure
+          grep -F SIGSEGV "$RUNNER_TEMP/distrolab.md"
+        env:
+          OUTCOME: ${{ steps.crash.outcome }}
+
+  other-runner:
+    name: Action on a runner without an engine
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: distrolab
+        continue-on-error: true
+      - run: test "$OUTCOME" = failure
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.distrolab.outcome }}
