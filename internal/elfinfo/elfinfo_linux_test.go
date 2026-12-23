@@ -120,7 +120,9 @@ func TestBuildID(t *testing.T) {
 }
 
 func TestLibrariesAndGlibc(t *testing.T) {
-	info := build(t)
+	// On Arm the stack protector takes its guard value from the loader, which
+	// would then be a second library.
+	info := build(t, "-fno-stack-protector")
 	if !slices.Equal(info.Libraries, []string{"libc.so.6"}) || info.LibC() != "glibc" {
 		t.Errorf("got %q and %q", info.Libraries, info.LibC())
 	}

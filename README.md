@@ -34,16 +34,54 @@ The rest of this page writes `distrolab` for the program, wherever you put it.
 | `distrolab run hello.c` | Compiles and runs a C, C++, Rust or Go program on each distribution |
 | `distrolab run main.c util.c --compiler-arg=-lm -- input.txt` | Passes arguments to the compiler and to the program |
 | `distrolab run -- make test` | Runs a command in a copy of the project |
+| `distrolab diff hello.c` | Builds everywhere and shows what differs |
+| `distrolab diff --binary build/app -- make` | Compares a program that a command builds |
 | `distrolab list` | Shows the distributions, their architectures and which images are built |
 | `distrolab clean` | Removes DistroLab's images and containers |
 
-`distrolab run --help` lists the options. `--on` chooses distributions, `--arch` the architecture, and `--format json` writes the results for other programs.
+`distrolab run --help` lists the options. `--on` chooses distributions and `--arch` the architecture. `--format` writes `text`, `json`, `markdown` or `junit`.
 
 The first run on a distribution builds an image with the compiler and needs the network. Later runs reuse it.
 
+### What differs
+
+`distrolab diff` compares the programs that each distribution's own compiler makes, and what they do. This is part of its output for a small C program on four Arm64 images:
+
+```text
+PROPERTY           VALUE                       DISTRIBUTIONS
+compiler           gcc 13.3.0                  ubuntu-24.04
+                   gcc 14.2.0                  debian-stable
+                   gcc 16.2.1                  fedora
+                   gcc 15.2.0                  alpine
+type               PIE                         ubuntu-24.04, debian-stable, alpine
+                   not PIE                     fedora
+c library          glibc                       ubuntu-24.04, debian-stable, fedora
+                   musl                        alpine
+binding            immediate                   ubuntu-24.04, alpine
+                   lazy                        debian-stable, fedora
+```
+
+Under the table is one line of explanation for each difference, and links to what the distributions say about their compilers. `--all` prints the equal properties too. Differences do not change the exit status unless you give `--fail-on-difference`.
+
+### Settings for a project
+
+A `distrolab.toml` at the top of a project says what `distrolab run` and `distrolab diff` do without arguments. Options on the command line win over it.
+
+```toml
+command = ["make", "test"]          # or files = ["main.c", "util.c"]
+binary = "build/app"                # what diff compares after a command
+on = ["ubuntu-24.04", "alpine"]
+timeout = "5m"
+expected_differences = ["compiler", "c library"]
+```
+
+The other settings are `compiler_args`, `program_args`, `lang`, `project`, `arch`, `jobs`, `memory`, `pids`, `network` and `strict`. They mean the same as the options.
+
+### Limits and exit status
+
 **What a program can reach.** Each run gets a new container, which is removed afterwards, also after Ctrl-C. The project is mounted read-only and copied, so your files do not change. The program runs as an unprivileged user, without network access, within 2 GiB of memory, 512 processes and 2 minutes. Options change the limits and allow the network.
 
-**What counts as the project.** The Git repository around the file, or the file's own directory when there is none. All of it is copied into each container. `--project` names another directory.
+**What counts as the project.** The nearest directory around the file that has a `distrolab.toml` or is a Git repository, or else the file's own directory. All of it is copied into each container. `--project` names another directory.
 
 **Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C. A distribution that lacks the compiler, or has no image for the architecture, is shown as "not available" and does not fail the run. `--strict` makes it fail.
 
