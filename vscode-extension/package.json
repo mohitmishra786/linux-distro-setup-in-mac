@@ -218,6 +218,7 @@
     "vscode:prepublish": "node esbuild.mjs --production",
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
+    "package": "vsce package --out distrolab.vsix --baseImagesUrl https://github.com/mohitmishra786/distrolab/raw/HEAD/vscode-extension",
     "pretest": "tsc --noEmit && node esbuild.mjs --tests && go build -o test/fake/ ./test/fake",
     "test": "vscode-test"
   },

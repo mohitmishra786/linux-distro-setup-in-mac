@@ -1,7 +1,6 @@
 **
 !dist/extension.js
 !images/view.svg
-!images/screenshots/**
 !distrolab.png
 !package.json
 !README.md
