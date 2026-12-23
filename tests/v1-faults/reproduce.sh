@@ -65,8 +65,8 @@ fault_1() {
     out="$(cd "$V1" && PATH="$STUBS/failing:$PATH" ./scripts/run-all-distros.sh --compile code/ok.c 2>&1)"
     status=$?
     local failed
-    failed="$(printf '%s\n' "$out" | grep -c '\[FAIL\].* failed')"
-    [ "$status" -eq 0 ] && [ "$failed" -eq 15 ]
+    failed="$(printf '%s\n' "$out" | grep -o 'Failed ([0-9]*)' | tr -dc 0-9)"
+    [ "$status" -eq 0 ] && [ "$failed" = 15 ]
     result 1 $? "$failed of 15 distributions failed, exit status $status"
 }
 
@@ -147,7 +147,8 @@ fault_13() {
     local ext="$V1/vscode-extension" key missing="" wrong=0
     for key in dockerComposePath scriptsPath; do
         grep -q "$key" "$ext/README.md" || wrong=1
-        grep -rq "$key" "$ext/package.json" "$ext/src" && wrong=1
+        grep -q "distrolab.$key" "$ext/package.json" && wrong=1
+        grep -rq "get.*'$key'" "$ext/src" && wrong=1
         missing="$missing $key"
     done
     grep -q 'Problems panel' "$ext/README.md" || wrong=1
@@ -164,12 +165,12 @@ fault_13() {
 extension_faults() {
     local ext="$V1/vscode-extension"
     (cd "$ext" && npm install --silent --no-audit --no-fund --ignore-scripts \
-        typescript@5 @types/node@20 @types/vscode@1.80 >/dev/null 2>&1 && npx tsc -p . >/dev/null) || {
+        typescript@5 @types/node@20 @types/vscode@1.80 >/dev/null 2>&1 && npx tsc -p . >/dev/null 2>&1) || {
         echo "NOT REPRODUCED 4 7 8 9: the extension did not compile"
         touch "$WORK/missed"
         return
     }
-    node "$HERE/extension-faults.js" "$ext" "$WORK" || touch "$WORK/missed"
+    node --no-deprecation "$HERE/extension-faults.js" "$ext" "$WORK" || touch "$WORK/missed"
 }
 
 wanted=" ${*:-1 2 3 4 5 6 7 8 9 10 11 12 13} "
