@@ -60,6 +60,8 @@ func fakeEngine(args []string) int {
 	case "build":
 		fmt.Fprintln(os.Stderr, "E: Unable to locate package gcc")
 		return 100
+	case "images":
+		fmt.Println("0a1b2c localhost/distrolab/alpine:c-arm64-000000000000\n3d4e5f <none>:<none>\n3d4e5f <none>:<none>")
 	case "inspect":
 		fmt.Println("true")
 	case "exec":
@@ -533,5 +535,16 @@ func TestCheckRejectsOtherFiles(t *testing.T) {
 		if status, _, stderr := distrolab(args...); status != ExitUsage {
 			t.Errorf("%q: got status %d: %s", args, status, stderr)
 		}
+	}
+}
+
+func TestCleanRemovesImagesWithoutAName(t *testing.T) {
+	calls := setup(t, "")
+	if status, _, stderr := distrolab("clean"); status != 0 {
+		t.Fatalf("got status %d: %s", status, stderr)
+	}
+	want := []string{"rmi", "localhost/distrolab/alpine:c-arm64-000000000000", "3d4e5f"}
+	if !slices.ContainsFunc(calls(), func(c []string) bool { return slices.Equal(c, want) }) {
+		t.Errorf("%q was not called, got %q", want, calls())
 	}
 }
