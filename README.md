@@ -36,6 +36,7 @@ The rest of this page writes `distrolab` for the program, wherever you put it.
 | `distrolab run -- make test` | Runs a command in a copy of the project |
 | `distrolab diff hello.c` | Builds everywhere and shows what differs |
 | `distrolab diff --binary build/app -- make` | Compares a program that a command builds |
+| `distrolab check ./mybinary` | Shows where an existing Linux program starts, and what is missing elsewhere |
 | `distrolab list` | Shows the distributions, their architectures and which images are built |
 | `distrolab clean` | Removes DistroLab's images and containers |
 
@@ -62,6 +63,16 @@ binding            immediate                   ubuntu-24.04, alpine
 ```
 
 Under the table is one line of explanation for each difference, and links to what the distributions say about their compilers. `--all` prints the equal properties too. Differences do not change the exit status unless you give `--fail-on-difference`.
+
+### Where a program starts
+
+`distrolab check` takes a program that is already built. It compares the libraries and symbol versions the program needs with those in each distribution's plain image, then starts it there. A program built on Fedora that calls `pthread_gettid_np` gives this:
+
+```text
+CHECKOUTPUT
+```
+
+Without arguments the program is started with `--version`, and any exit status counts as started. Put arguments of your own after `--`, and then the program has to exit with status 0. A library that a package would add counts as missing.
 
 ### Settings for a project
 

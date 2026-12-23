@@ -192,7 +192,8 @@ type ContainerOptions struct {
 	RunID    string
 	Image    string
 	Arch     string
-	Source   string // host directory mounted read-only at /src
+	Source   string // host file or directory, mounted read-only
+	Target   string // where it is mounted
 	Memory   string
 	PIDs     int
 	Network  bool
@@ -205,7 +206,7 @@ type ContainerOptions struct {
 // it stops. So a container goes away even when DistroLab is killed and cannot
 // clean up.
 func (e *Engine) Start(ctx context.Context, o ContainerOptions) error {
-	mount, err := bindMount(o.Source, "/src")
+	mount, err := bindMount(o.Source, o.Target)
 	if err != nil {
 		return err
 	}

@@ -80,6 +80,12 @@ func fakeEngine(args []string) int {
 		case command[0] == "gcc" && scenario == "compile error on alpine" && strings.HasSuffix(container, "alpine"):
 			fmt.Fprintln(os.Stderr, "hello.c:1:1: error: expected declaration")
 			return 1
+		case strings.HasPrefix(command[0], "/work/"):
+			if scenario == "program needs a newer glibc" {
+				fmt.Fprintln(os.Stderr, "/work/main: /lib/libc.so.6: version `GLIBC_2.42' not found (required by /work/main)")
+				return 1
+			}
+			return 2 // it does not know --version
 		case strings.HasPrefix(command[0], "/out/"):
 			if scenario == "crash" {
 				return 139
@@ -486,5 +492,46 @@ func TestOtherFormats(t *testing.T) {
 	}
 	if err := xml.Unmarshal([]byte(stdout), &suite); err != nil || suite.Tests != 4 || suite.Failures != 1 {
 		t.Errorf("junit: %v, %+v in\n%s", err, suite, stdout)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	program := linuxProgram(t)
+	calls := setup(t, "", "hello.c")
+	status, stdout, stderr := distrolab("check", "--on", "alpine", program)
+	if status != 0 || !strings.Contains(stdout, "arm64 static, not PIE") || !strings.Contains(stdout, "started, exit status 2 for --version") {
+		t.Errorf("got status %d:\n%s%s", status, stdout, stderr)
+	}
+	mounted := false
+	for _, c := range calls() {
+		if c[0] == "run" {
+			// The plain image is used, and only the program is mounted.
+			mounted = strings.Contains(strings.Join(c, " "), "target=/src/main,readonly") && strings.Contains(strings.Join(c, " "), "alpine:base-arm64-")
+		}
+	}
+	if !mounted {
+		t.Errorf("got the calls %q", calls())
+	}
+	// Arguments from the user have to work.
+	if status, _, _ = distrolab("check", "--on", "alpine", program, "--", "serve"); status != ExitFail {
+		t.Errorf("with arguments: got status %d", status)
+	}
+}
+
+func TestCheckReportsWhatTheLoaderSays(t *testing.T) {
+	program := linuxProgram(t)
+	setup(t, "program needs a newer glibc", "hello.c")
+	status, stdout, _ := distrolab("check", "--on", "debian-stable", program)
+	if status != ExitFail || !strings.Contains(stdout, "will not start: ") || !strings.Contains(stdout, "GLIBC_2.42") {
+		t.Errorf("got status %d:\n%s", status, stdout)
+	}
+}
+
+func TestCheckRejectsOtherFiles(t *testing.T) {
+	setup(t, "", "hello.c")
+	for _, args := range [][]string{{"check"}, {"check", "none"}, {"check", "hello.c"}, {"check", "hello.c", "hello.c"}} {
+		if status, _, stderr := distrolab(args...); status != ExitUsage {
+			t.Errorf("%q: got status %d: %s", args, status, stderr)
+		}
 	}
 }

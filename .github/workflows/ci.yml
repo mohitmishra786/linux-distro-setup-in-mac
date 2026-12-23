@@ -118,6 +118,10 @@ jobs:
         run: /tmp/distrolab run --verbose testdata/libc/libc.c
       - name: The known differences are found
         run: go test -tags integration -run TestDefaultSet -v ./integration
+      - name: Show where a program built on Fedora starts
+        run: |
+          /tmp/distrolab run --on fedora --output /tmp/newglibc testdata/newglibc/gettid.c
+          /tmp/distrolab check /tmp/newglibc/fedora-*/gettid || test $? -eq 1
       - name: Show the comparison
         run: |
           /tmp/distrolab diff --all testdata/languages/hello.c
