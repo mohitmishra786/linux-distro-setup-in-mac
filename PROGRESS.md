@@ -13,25 +13,28 @@
 ## Done
 
 1. The 13 faults of version 1.0.7 reproduced, `docs/v1-faults.md`.
-2. `run`, `list` and `clean` for four distributions, #22.
-3. Repository renamed, 13 of 16 issues closed.
+2. `run`, `list` and `clean`, #22.
+3. Repository renamed, `--strict`, 13 of 16 issues closed, #23.
+4. `diff`, `distrolab.toml`, Markdown and JUnit output, #24.
+5. `check`, #25.
+6. `doctor` and the troubleshooting guide, #26. Issue #9 closed.
+7. The smaller images of #1.
 
 ## Now
 
-`--strict` and the new module path.
+- #27, the remaining distributions: 8 by default, 7 with `--on`.
+- #28, macOS with Docker in Colima.
+- #29, the release files.
+- The branch `extension`, extension 2.0.0.
 
 ## Next
 
-1. `diff`, `distrolab.toml`, Markdown and JUnit output
-2. `check`
-3. `doctor` and the troubleshooting guide, then close #9
-4. The remaining distributions, and macOS with a real engine
-5. Release v1.1.0, Homebrew, Scoop, proof of `go install`
-6. Extension 2.0.0, remove the old scripts, then close #3 and #11
-7. The GitHub Action
-8. The page for underTheHoodOfExecutables, pull request only
-9. Full CI and the final report
+1. Release v1.1.0, Homebrew, Scoop, proof of `go install`
+2. Extension 2.0.0, old scripts removed, then close #3 and #11
+3. The GitHub Action
+4. The page for underTheHoodOfExecutables, pull request only
+5. Full CI and the final report
 
 ## Steps only the maintainer can do
 
-None so far.
+1. Publish the extension on the VS Code Marketplace. This needs the maintainer's token.

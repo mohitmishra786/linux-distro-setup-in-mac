@@ -20,7 +20,7 @@ These faults were found by reading the source of version 1.0.7 on 2026-12-24. Th
 
 Faults 2, 3, 10 and 12 need a machine that can run amd64 images, so the Arm job skips them. The x86-64 job skips fault 6.
 
-## Tests in the new command
+## Tests for the new version
 
 | # | Test that fails if the fault comes back |
 |---|---|
@@ -30,12 +30,12 @@ Faults 2, 3, 10 and 12 need a machine that can run amd64 images, so the Arm job 
 | 4 | `TestHeaderInAnotherDirectoryAndSecondFile` |
 | 5 | Every integration test runs on Alpine without `bash` |
 | 6 | `TestNativeArchitecture`, `TestOtherArchitectureIsMarked` |
-| 7 | `TestCommandInACopyOfTheProject`, `TestOutputDirectoryIsNotOverwritten` |
+| 7 | `TestCommandInACopyOfTheProject`, `TestOutputDirectoryIsNotOverwritten`. The extension writes no files into its own directory |
 | 8 | `TestOddNames`, `TestNamesReachTheEngineUnchanged` |
 | 9 | `TestEveryRunStartsItsOwnContainers` |
 | 10 | `TestContainersAreIsolatedAndRemoved`, `TestInterruptLeavesNoContainers` |
 | 11 | `TestFailedImageBuildIsReported`, `TestEntriesAreComplete` |
 | 12 | `TestDefaultsAreSupported` |
-| 13 | None yet. The extension and its README are rewritten in a later step |
+| 13 | The tests under "README" and "puts a compiler error in the Problems panel" in the extension |
 
-Faults 7, 8, 9 and 13 also exist in the extension itself, and stay there until it is rewritten.
+Faults 7, 8, 9 and 13 were also in the extension. Version 2.0.0 has no code for containers, passes file names as arguments without a shell, and keeps its download in the storage directory that VS Code gives it.
