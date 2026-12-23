@@ -4,8 +4,9 @@
 //
 //	DISTROLAB_TEST_ON=alpine go test -tags integration ./integration
 //
-// DISTROLAB_TEST_ON limits the tests to some distributions, separated by commas.
-// CI uses it to test each distribution in its own job.
+// DISTROLAB_TEST_ON names the distributions to test, separated by commas. CI uses
+// it to test each one in its own job. Without it, the tests use the default set as
+// far as this machine's architecture has it.
 package integration
 
 import (
@@ -43,7 +44,17 @@ func TestMain(m *testing.M) {
 			if err != nil {
 				panic(err)
 			}
-			on = strings.Join(list.Names(), ",")
+			defaults, err := list.Select(nil)
+			if err != nil {
+				panic(err)
+			}
+			var names []string
+			for _, d := range defaults {
+				if d.Supports(runtime.GOARCH) {
+					names = append(names, d.Name)
+				}
+			}
+			on = strings.Join(names, ",")
 		}
 		dir, err := os.MkdirTemp("", "distrolab-integration-")
 		if err != nil {
@@ -102,16 +113,47 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
+// provides says which of the distributions under test have a toolchain. The
+// others have to be reported as not available. The status is the one that
+// distrolab should end with when the program passes.
+func provides(t *testing.T, toolchain string) (has map[string]bool, status int) {
+	t.Helper()
+	list, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dists, err := list.Select(strings.Split(on, ","))
+	if err != nil {
+		t.Fatal(err)
+	}
+	has, status = map[string]bool{}, 1
+	for _, d := range dists {
+		has[d.Name] = d.Provides(toolchain)
+		if has[d.Name] {
+			status = 0
+		}
+	}
+	return has, status
+}
+
 func TestLanguages(t *testing.T) {
-	for file, want := range map[string]string{
-		"hello.c": "hello c\n", "hello.cpp": "hello c++\n", "hello.rs": "hello rust\n", "hello.go": "hello go\n",
+	for file, want := range map[string]struct{ output, toolchain string }{
+		"hello.c": {"hello c\n", "c"}, "hello.cpp": {"hello c++\n", "c"},
+		"hello.rs": {"hello rust\n", "rust"}, "hello.go": {"hello go\n", "go"},
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
+			has, status := provides(t, want.toolchain)
 			// Without --project the Go file belongs to this repository's own
 			// module, which asks for a newer Go than some distributions have.
-			for _, r := range results(t, filepath.Join(testdata, "languages"), 0, "--project", ".", file) {
-				if r.Run.Stdout != want || r.Compiler == "" {
+			for _, r := range results(t, filepath.Join(testdata, "languages"), status, "--project", ".", file) {
+				if !has[r.Distribution] {
+					if r.Status != report.Unavailable {
+						t.Errorf("%s: got %s, want it to be not available", r.Distribution, r.Status)
+					}
+					continue
+				}
+				if r.Run.Stdout != want.output || r.Compiler == "" {
 					t.Errorf("%s: got %q from %q", r.Distribution, r.Run.Stdout, r.Compiler)
 				}
 			}
@@ -121,11 +163,16 @@ func TestLanguages(t *testing.T) {
 
 func TestGoStaysAtTheDistributionsVersion(t *testing.T) {
 	t.Parallel()
+	has, _ := provides(t, "go")
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example\n\ngo 1.99.0\n")
 	write(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
 	for _, r := range results(t, dir, 1, "--network", "main.go") {
-		if !strings.Contains(r.Build.Stderr, "requires go >= 1.99.0") {
+		if !has[r.Distribution] {
+			continue // TestLanguages covers this
+		}
+		// Before 1.21, Go did not know versions with three parts.
+		if !strings.Contains(r.Build.Stderr, "requires go >= 1.99.0") && !strings.Contains(r.Build.Stderr, "invalid go version '1.99.0'") {
 			t.Errorf("%s: got %q", r.Distribution, r.Build.Stderr)
 		}
 	}
@@ -206,7 +253,7 @@ func TestLibcDifference(t *testing.T) {
 func TestNativeArchitecture(t *testing.T) {
 	t.Parallel()
 	machine := map[string]string{"amd64": "x86_64\n", "arm64": "aarch64\n"}[runtime.GOARCH]
-	for _, r := range results(t, testdata, 0, "--", "uname", "-m") {
+	for _, r := range results(t, testdata, 0, "--lang", "c", "--", "uname", "-m") {
 		if r.Run.Stdout != machine || r.Emulated {
 			t.Errorf("%s: got %q, emulated %v", r.Distribution, r.Run.Stdout, r.Emulated)
 		}
@@ -272,7 +319,7 @@ int main(void) {
 
 func TestEndlessOutputIsCut(t *testing.T) {
 	t.Parallel()
-	for _, r := range results(t, testdata, 1, "--timeout", "5s", "--", "yes") {
+	for _, r := range results(t, testdata, 1, "--timeout", "5s", "--lang", "c", "--", "yes") {
 		if r.Status != report.Timeout || !r.Run.Truncated || len(r.Run.Stdout) != 1<<20 {
 			t.Errorf("%s: %s with %d bytes, truncated %v", r.Distribution, r.Status, len(r.Run.Stdout), r.Run.Truncated)
 		}
@@ -341,6 +388,10 @@ func TestDefaultSet(t *testing.T) {
 		"debian-stable": {"PIE", "glibc", false, false},
 		"alpine":        {"PIE", "musl", true, true},
 		"fedora":        {"not PIE", "glibc", false, false},
+		"ubuntu-26.04":  {"PIE", "glibc", true, true},
+		"opensuse-leap": {"not PIE", "glibc", false, false},
+		"rocky":         {"not PIE", "glibc", false, false},
+		"arch":          {"PIE", "glibc", false, true},
 	}
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "buffer.c"), `#include <stdio.h>
@@ -353,21 +404,17 @@ int main(int argc, char **argv) {
 }
 `)
 	r := compare(t, dir, "buffer.c")
-	seen := 0
 	for _, res := range r.Results {
 		w, ok := want[res.Distribution]
-		if !ok {
+		if !ok || res.ELF == nil {
+			t.Errorf("%s: no expected values, or no program: %+v", res.Distribution, res)
 			continue
 		}
-		seen++
 		e := res.ELF
 		if e.Type != w.typ || e.LibC() != w.libc || e.BindNow != w.bindNow || e.StackProtector != w.stack {
 			t.Errorf("%s: got %s, %s, immediate binding %v, stack protector %v, want %+v",
 				res.Distribution, e.Type, e.LibC(), e.BindNow, e.StackProtector, w)
 		}
-	}
-	if seen != len(want) {
-		t.Errorf("only %d of the %d distributions were tested", seen, len(want))
 	}
 	if !report.Unexpected(r.Properties) {
 		t.Error("no difference was reported")

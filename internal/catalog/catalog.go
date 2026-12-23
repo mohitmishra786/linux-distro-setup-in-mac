@@ -37,8 +37,10 @@ type Distribution struct {
 	PackageManager string              `toml:"package_manager"`
 	Install        string              `toml:"install"`
 	EndOfLife      time.Time           `toml:"end_of_life"`
+	Rolling        bool                `toml:"rolling"` // without an end of life
 	Default        bool                `toml:"default"`
 	Toolchains     map[string][]string `toml:"toolchains"`
+	Included       []string            `toml:"included"` // toolchains already in the image
 
 	// CompilerDefaults is a page about the options this distribution's
 	// compiler uses by default. It is empty when none was found.
@@ -107,18 +109,26 @@ func (d Distribution) Reference() string { return d.Image + "@" + d.Digest }
 func (d Distribution) Supports(arch string) bool { return slices.Contains(d.Architectures, arch) }
 
 // Expired reports whether regular support ended before now.
-func (d Distribution) Expired(now time.Time) bool { return now.After(d.EndOfLife) }
+func (d Distribution) Expired(now time.Time) bool { return !d.Rolling && now.After(d.EndOfLife) }
+
+// Provides reports whether a toolchain is in the image or can be installed.
+func (d Distribution) Provides(toolchain string) bool {
+	return toolchain == NoToolchain || len(d.Toolchains[toolchain]) > 0 || slices.Contains(d.Included, toolchain)
+}
 
 // Containerfile is the recipe for the local image with a toolchain installed.
 // The C toolchain comes with every other one because Rust and cgo link with it.
 func (d Distribution) Containerfile(toolchain string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "FROM %s\n", d.Reference())
-	if toolchain != NoToolchain {
-		fmt.Fprintf(&b, "RUN %s\n", d.installCommand("c"))
+	needed := []string{"c", toolchain}
+	if toolchain == NoToolchain {
+		needed = nil
 	}
-	if toolchain != NoToolchain && toolchain != "c" {
-		fmt.Fprintf(&b, "RUN %s\n", d.installCommand(toolchain))
+	for _, t := range slices.Compact(needed) {
+		if !slices.Contains(d.Included, t) {
+			fmt.Fprintf(&b, "RUN %s\n", d.installCommand(t))
+		}
 	}
 	// The account is written directly because useradd and adduser differ
 	// between distributions, and some images already use uid 1000.

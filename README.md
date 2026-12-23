@@ -45,6 +45,14 @@ The rest of this page writes `distrolab` for the program, wherever you put it.
 
 The first run on a distribution builds an image with the compiler and needs the network. Later runs reuse it.
 
+### Distributions
+
+A run uses these unless `--on` or `distrolab.toml` says otherwise: `ubuntu-24.04`, `ubuntu-26.04`, `debian-stable`, `fedora`, `opensuse-leap`, `rocky`, `arch` and `alpine`.
+
+Available with `--on`: `ubuntu-22.04`, `opensuse-tumbleweed`, `almalinux`, `oraclelinux`, `amazonlinux`, `kali` and `gentoo`.
+
+All have C, C++, Rust and Go from the distribution's own packages, except Gentoo, which has only C and C++. All exist for x86-64 and Arm64, except Arch Linux, which publishes only an x86-64 image. CI tests each one on both architectures. The base images are pinned by digest in [distributions.toml](internal/catalog/distributions.toml).
+
 ### What differs
 
 `distrolab diff` compares the programs that each distribution's own compiler makes, and what they do. This is part of its output for a small C program on four Arm64 images:

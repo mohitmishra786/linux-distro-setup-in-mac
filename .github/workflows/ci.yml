@@ -66,8 +66,26 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        distribution: [ubuntu-24.04, debian-stable, fedora, alpine]
+        distribution:
+          - ubuntu-24.04
+          - ubuntu-26.04
+          - debian-stable
+          - fedora
+          - alpine
+          - opensuse-leap
+          - rocky
+          - arch
+          - ubuntu-22.04
+          - opensuse-tumbleweed
+          - almalinux
+          - oraclelinux
+          - amazonlinux
+          - kali
+          - gentoo
         engine: [docker]
+        exclude:
+          # Arch Linux publishes no Arm image.
+          - { runner: ubuntu-24.04-arm, distribution: arch }
         include:
           - { runner: ubuntu-24.04, distribution: alpine, engine: podman }
           - { runner: ubuntu-24.04, distribution: fedora, engine: podman }
