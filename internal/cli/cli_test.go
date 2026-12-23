@@ -23,7 +23,7 @@ import (
 // where there is no engine, such as the hosted macOS runners.
 
 func TestMain(m *testing.M) {
-	if filepath.Base(os.Args[0]) == "docker" {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "docker" {
 		os.Exit(fakeEngine(os.Args[1:]))
 	}
 	os.Exit(m.Run())
@@ -115,7 +115,7 @@ func setup(t *testing.T, scenario string, files ...string) (calls func() [][]str
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(self, filepath.Join(bin, "docker")); err != nil {
+	if err := os.Symlink(self, filepath.Join(bin, "docker"+filepath.Ext(self))); err != nil {
 		t.Fatal(err)
 	}
 	log := filepath.Join(bin, "log")

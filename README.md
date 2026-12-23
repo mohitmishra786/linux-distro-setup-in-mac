@@ -2,18 +2,26 @@
 
 DistroLab answers one question: does this program build and behave the same on every Linux distribution?
 
-This repository holds two versions. The `distrolab` command below is new and not released yet. The Docker Compose setup and the VS Code extension 1.0.7, described [further down](#linux-distro-testing-environment), are the old version.
+This repository holds two versions. The `distrolab` command below is new. The Docker Compose setup and the VS Code extension 1.0.7, described [further down](#linux-distro-testing-environment), are the old version.
 
 ## The distrolab command
 
-It needs Docker or Podman. To build it, use Go 1.26 or newer:
+It needs Docker or Podman. Install it in one of these ways:
 
 ```bash
-go build ./cmd/distrolab
+brew install mohitmishra786/tap/distrolab                            # macOS and Linux
+go install github.com/mohitmishra786/distrolab/cmd/distrolab@latest  # Go 1.26 or newer
 ```
 
+```powershell
+scoop bucket add mohitmishra786 https://github.com/mohitmishra786/scoop-bucket
+scoop install mohitmishra786/distrolab
+```
+
+The [releases](https://github.com/mohitmishra786/distrolab/releases) have archives for Linux, macOS and Windows, with checksums.
+
 ```text
-$ ./distrolab run testdata/libc/libc.c
+$ distrolab run testdata/libc/libc.c
 DISTRIBUTION   ARCH   RESULT  TIME   COMPILER
 ubuntu-24.04   arm64  pass    2.19s  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
 debian-stable  arm64  pass    1.96s  gcc (Debian 14.2.0-19) 14.2.0
@@ -26,8 +34,6 @@ Output on ubuntu-24.04, debian-stable, fedora:
 Output on alpine:
     not glibc
 ```
-
-The rest of this page writes `distrolab` for the program, wherever you put it.
 
 | Command | What it does |
 |---|---|
