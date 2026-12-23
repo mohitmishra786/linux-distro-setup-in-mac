@@ -101,7 +101,7 @@ Exit status:
 	root.CompletionOptions.HiddenDefaultCmd = true
 	root.PersistentFlags().String("engine", os.Getenv("DISTROLAB_ENGINE"),
 		"container engine, docker or podman (default: the first that works, or $DISTROLAB_ENGINE)")
-	root.AddCommand(newRun(), newDiff(), newCheck(), newList(), newClean())
+	root.AddCommand(newRun(), newDiff(), newCheck(), newList(), newDoctor(), newClean())
 	return root
 }
 

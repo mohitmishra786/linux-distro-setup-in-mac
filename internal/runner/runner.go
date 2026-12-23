@@ -276,7 +276,11 @@ func (j *job) ensureImage(ctx context.Context, image, toolchain string) error {
 // Neither call can be interrupted. Otherwise an interrupt while the engine is
 // creating the container could leave one behind.
 func (j *job) start(ctx context.Context, image, source, mountPoint string) (stop func(), err error) {
-	j.container = fmt.Sprintf("distrolab-%s-%s", j.runID, j.dist.Name)
+	return j.startNamed(ctx, fmt.Sprintf("distrolab-%s-%s", j.runID, j.dist.Name), image, source, mountPoint)
+}
+
+func (j *job) startNamed(ctx context.Context, name, image, source, mountPoint string) (stop func(), err error) {
+	j.container = name
 	stop = func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTime)
 		defer cancel()
@@ -285,7 +289,9 @@ func (j *job) start(ctx context.Context, image, source, mountPoint string) (stop
 			return
 		}
 		if running, inspectErr := j.engine.Running(ctx, j.container); running || inspectErr != nil {
-			j.unsure.Store(true)
+			if j.unsure != nil {
+				j.unsure.Store(true)
+			}
 			j.Log("%s: could not remove container %s: %v", j.dist.Name, j.container, err)
 		}
 	}

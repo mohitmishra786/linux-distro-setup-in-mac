@@ -38,6 +38,7 @@ The rest of this page writes `distrolab` for the program, wherever you put it.
 | `distrolab diff --binary build/app -- make` | Compares a program that a command builds |
 | `distrolab check ./mybinary` | Shows where an existing Linux program starts, and what is missing elsewhere |
 | `distrolab list` | Shows the distributions, their architectures and which images are built |
+| `distrolab doctor` | Checks the container engine, memory, disk and emulation |
 | `distrolab clean` | Removes DistroLab's images and containers |
 
 `distrolab run --help` lists the options. `--on` chooses distributions and `--arch` the architecture. `--format` writes `text`, `json`, `markdown` or `junit`.
@@ -94,6 +95,10 @@ expected_differences = ["compiler", "c library"]
 ```
 
 The other settings are `compiler_args`, `program_args`, `lang`, `project`, `arch`, `jobs`, `memory`, `pids`, `network` and `strict`. They mean the same as the options.
+
+### When something does not work
+
+Run `distrolab doctor` first. It tries what every run needs and says how to fix what fails. [Troubleshooting](docs/troubleshooting.md) covers the rest.
 
 ### Limits and exit status
 

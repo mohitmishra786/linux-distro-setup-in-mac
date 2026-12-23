@@ -54,7 +54,7 @@ func fakeEngine(args []string) int {
 		}
 		fmt.Println(`{"ServerVersion":"28.0.4","Architecture":"aarch64","NCPU":8,"MemTotal":17179869184}`)
 	case "image":
-		if scenario == "image build fails" {
+		if scenario == "image build fails" || scenario == "no emulation" && strings.Contains(args[2], "-amd64-") {
 			return 1
 		}
 	case "build":
@@ -80,6 +80,10 @@ func fakeEngine(args []string) int {
 		case command[0] == "gcc" && scenario == "compile error on alpine" && strings.HasSuffix(container, "alpine"):
 			fmt.Fprintln(os.Stderr, "hello.c:1:1: error: expected declaration")
 			return 1
+		case command[0] == "df":
+			fmt.Printf("Filesystem 1024-blocks Used Available Capacity Mounted on\noverlay 1 1 %d 1%% /\n", 20<<20)
+		case slices.Equal(command, []string{"cat", "/sys/fs/cgroup/memory.max"}):
+			fmt.Println(2 << 30)
 		case strings.HasPrefix(command[0], "/work/"):
 			if scenario == "program needs a newer glibc" {
 				fmt.Fprintln(os.Stderr, "/work/main: /lib/libc.so.6: version `GLIBC_2.42' not found (required by /work/main)")
@@ -181,6 +185,10 @@ func TestExitStatus(t *testing.T) {
 		{"missing file", "", []string{"run", "none.c"}, 2, "no such file"},
 		{"engine down", "engine down", []string{"run", "hello.c"}, 3, "Cannot connect to the Docker daemon"},
 		{"list, engine down", "engine down", []string{"list"}, 3, "Cannot connect to the Docker daemon"},
+		{"doctor", "", []string{"doctor"}, 0, ""},
+		{"doctor, no emulation", "no emulation", []string{"doctor"}, 0, ""},
+		{"doctor, no images", "image build fails", []string{"doctor"}, 1, ""},
+		{"doctor, engine down", "engine down", []string{"doctor"}, 3, "Cannot connect to the Docker daemon"},
 		{"clean, engine down", "engine down", []string{"clean"}, 3, "Cannot connect to the Docker daemon"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -533,5 +541,18 @@ func TestCheckRejectsOtherFiles(t *testing.T) {
 		if status, _, stderr := distrolab(args...); status != ExitUsage {
 			t.Errorf("%q: got status %d: %s", args, status, stderr)
 		}
+	}
+}
+
+func TestDoctor(t *testing.T) {
+	calls := setup(t, "no emulation")
+	_, stdout, _ := distrolab("doctor")
+	for _, want := range []string{"ok       engine", "20.0 GiB free", "the memory limit is enforced", "warning  emulation", "amd64 images do not run here"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("missing %q in:\n%s", want, stdout)
+		}
+	}
+	if n := count(calls(), "rm"); n != 1 {
+		t.Errorf("%d containers were removed, want 1", n)
 	}
 }

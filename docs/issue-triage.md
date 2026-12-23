@@ -1,6 +1,6 @@
 # Issue triage, 2026-12-24
 
-A proposal for the 16 open issues. None of them has been closed or changed.
+The maintainer agreed to this proposal for the 16 issues that were open. Those marked "fixed" or "close" were closed after #22. #3 and #11 wait for the removal of the old scripts, and #9 for `distrolab doctor`.
 
 | Issue | Proposal | Reason |
 |---|---|---|

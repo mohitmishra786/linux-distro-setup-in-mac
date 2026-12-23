@@ -90,6 +90,7 @@ jobs:
           done
           wait
       - run: go test -tags integration -skip TestDefaultSet -v -timeout 6m ./integration
+      - run: /tmp/distrolab doctor
       - name: clean removes everything
         run: |
           /tmp/distrolab list
