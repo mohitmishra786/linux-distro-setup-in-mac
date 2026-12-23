@@ -1,0 +1,50 @@
+name: macOS
+
+# The hosted Arm Macs cannot start a virtual machine, so this runs on Intel.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  colima:
+    name: Docker in Colima (macos-15-intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      DISTROLAB_TEST_ON: alpine
+      DISTROLAB_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      - name: Install Docker and Colima
+        run: brew install --quiet docker docker-buildx colima
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - name: Start Colima
+        run: |
+          mkdir -p ~/.docker/cli-plugins ~/distrolab-tmp
+          ln -sf "$(brew --prefix)/opt/docker-buildx/bin/docker-buildx" ~/.docker/cli-plugins/docker-buildx
+          colima start --cpu 3 --memory 6 --disk 20 || { cat ~/.colima/_lima/colima/*.log; exit 1; }
+          docker version
+      - run: go build -o /tmp/distrolab ./cmd/distrolab
+      - run: /tmp/distrolab doctor
+      - run: /tmp/distrolab run --on alpine testdata/libc/libc.c
+      - name: Integration tests
+        # Colima shares only the home directory with its virtual machine.
+        run: TMPDIR="$HOME/distrolab-tmp" go test -tags integration -skip TestDefaultSet -v -timeout 15m ./integration
+      - run: /tmp/distrolab clean
