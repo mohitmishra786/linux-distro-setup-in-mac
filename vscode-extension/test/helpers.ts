@@ -9,9 +9,9 @@ export function extension(): vscode.Extension<Api> {
   return found;
 }
 
-/** A file of test/project. */
+/** A file of test/testdata. */
 export function project(file: string): vscode.Uri {
-  return vscode.Uri.file(path.join(extension().extensionPath, "test", "project", file));
+  return vscode.Uri.file(path.join(extension().extensionPath, "test", "testdata", file));
 }
 
 export async function command<T>(name: string, ...args: unknown[]): Promise<T | undefined> {

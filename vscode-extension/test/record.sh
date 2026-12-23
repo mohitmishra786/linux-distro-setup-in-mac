@@ -4,7 +4,7 @@
 #   test/record.sh path/to/distrolab
 set -eu
 distrolab=$(realpath "$1")
-cd "$(dirname "$0")/project"
+cd "$(dirname "$0")/testdata"
 out=../recorded
 mkdir -p $out
 on=ubuntu-24.04,fedora,alpine,arch

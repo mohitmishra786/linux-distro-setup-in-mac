@@ -11,7 +11,7 @@ const profile = mkdtempSync(join(tmpdir(), "dl-"));
 export default defineConfig({
   files: real ? "dist-test/real.test.js" : "dist-test/!(real).test.js",
   version: process.env.VSCODE_VERSION ?? "stable",
-  workspaceFolder: "test/project",
+  workspaceFolder: "test/testdata",
   launchArgs: ["--disable-extensions", "--disable-workspace-trust", `--user-data-dir=${profile}`],
   mocha: { ui: "bdd", timeout: real ? 600_000 : 30_000 },
 });

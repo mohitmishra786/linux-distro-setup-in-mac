@@ -70,7 +70,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: go build -o /tmp/distrolab ../cmd/distrolab
       - name: Build the images first
-        run: /tmp/distrolab run test/project/main.c
+        run: /tmp/distrolab run test/testdata/main.c
       - run: mkdir /tmp/screenshots && xvfb-run -a -s "-screen 0 1280x800x24" npm test
         env:
           DISTROLAB_REAL: /tmp/distrolab
