@@ -115,7 +115,11 @@ func setup(t *testing.T, scenario string, files ...string) (calls func() [][]str
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(self, filepath.Join(bin, "docker"+filepath.Ext(self))); err != nil {
+	name := "docker"
+	if strings.HasSuffix(self, ".exe") {
+		name += ".exe"
+	}
+	if err := os.Symlink(self, filepath.Join(bin, name)); err != nil {
 		t.Fatal(err)
 	}
 	log := filepath.Join(bin, "log")

@@ -122,6 +122,8 @@ Run `distrolab doctor` first. It tries what every run needs and says how to fix 
 
 **Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C. A distribution that lacks the compiler, or has no image for the architecture, is shown as "not available" and does not fail the run. `--strict` makes it fail.
 
+**For programs that call DistroLab.** `--format json` prints one object, and `schema` in it goes up when a field changes its meaning. With `DISTROLAB_STOP_WITH_STDIN=1` in the environment, closing the standard input works like Ctrl-C, also on Windows.
+
 # Linux Distro Testing Environment
 
 A Docker-based setup for testing code across multiple Linux distributions from macOS. Perfect for book writing, cross-distribution testing, and ensuring code compatibility.
