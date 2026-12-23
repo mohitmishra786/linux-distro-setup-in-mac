@@ -23,28 +23,7 @@ runs:
   steps:
     - name: Install distrolab
       shell: bash
-      env:
-        VERSION: 1.1.0
-        SHA256_X64: 30abea335415c184238d4b6f3a1cfcf829e05fc2c617a0e95db2cb4e47a34534
-        SHA256_ARM64: 6965263e66a7eb64aa49860c44a19535a184a18c7e28ae365fbe7170816fa4cf
-      run: |
-        case "$RUNNER_OS-$RUNNER_ARCH" in
-          Linux-X64) arch=amd64 sum=$SHA256_X64 ;;
-          Linux-ARM64) arch=arm64 sum=$SHA256_ARM64 ;;
-          *)
-            echo "::error::The DistroLab action needs a Linux runner, because the others have no container engine."
-            exit 1
-            ;;
-        esac
-        dir=$RUNNER_TEMP/distrolab-$VERSION
-        archive=$dir/distrolab.tar.gz
-        mkdir -p "$dir/bin"
-        curl --fail --silent --show-error --location --retry 3 --output "$archive" \
-          "https://github.com/mohitmishra786/distrolab/releases/download/v$VERSION/distrolab_${VERSION}_linux_$arch.tar.gz"
-        echo "$sum  $archive" | sha256sum --check --quiet
-        tar -xzf "$archive" -C "$dir/bin" distrolab
-        rm "$archive"
-        echo "$dir/bin" >>"$GITHUB_PATH"
+      run: '"$GITHUB_ACTION_PATH/action/install.sh"'
 
     - name: Run distrolab
       if: inputs.command != ''
@@ -53,21 +32,4 @@ runs:
       env:
         COMMAND: ${{ inputs.command }}
         ARGS: ${{ inputs.args }}
-      run: |
-        case "$COMMAND" in
-          run | diff | check) ;;
-          *)
-            echo "::error::Unknown command \"$COMMAND\", use run, diff or check."
-            exit 2
-            ;;
-        esac
-        # xargs reads quotes like a shell and expands nothing.
-        printf '%s' "$ARGS" | xargs --no-run-if-empty printf '%s\0' >"$RUNNER_TEMP/distrolab-args"
-        mapfile -d '' -t args <"$RUNNER_TEMP/distrolab-args"
-        status=0
-        distrolab "$COMMAND" --format markdown "${args[@]}" >"$RUNNER_TEMP/distrolab.md" || status=$?
-        cat "$RUNNER_TEMP/distrolab.md"
-        if [ -s "$RUNNER_TEMP/distrolab.md" ]; then
-          { echo "### distrolab $COMMAND"; echo; cat "$RUNNER_TEMP/distrolab.md"; echo; } >>"$GITHUB_STEP_SUMMARY"
-        fi
-        exit $status
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'
