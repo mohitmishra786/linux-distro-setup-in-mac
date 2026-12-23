@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -285,13 +286,27 @@ func (e *Engine) Containers(ctx context.Context) ([]string, error) {
 	return strings.Fields(out), err
 }
 
-// Images lists the names of all DistroLab images.
+// Images lists all DistroLab images by name. An image without a name is listed by
+// its ID. Two runs that build the same image at the same time leave one behind.
 func (e *Engine) Images(ctx context.Context) ([]string, error) {
-	out, err := e.output(ctx, "images", "--filter", "label=distrolab=image", "--format", "{{.Repository}}:{{.Tag}}")
-	return strings.Fields(out), err
+	out, err := e.output(ctx, "images", "--filter", "label=distrolab=image", "--format", "{{.ID}} {{.Repository}}:{{.Tag}}")
+	if err != nil {
+		return nil, err
+	}
+	var images []string
+	for line := range strings.Lines(out) {
+		id, name, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if strings.Contains(name, "<none>") {
+			name = id
+		}
+		if !slices.Contains(images, name) {
+			images = append(images, name)
+		}
+	}
+	return images, nil
 }
 
-// RemoveImages removes images by name.
+// RemoveImages removes images by name or ID.
 func (e *Engine) RemoveImages(ctx context.Context, images ...string) error {
 	_, err := e.output(ctx, append([]string{"rmi"}, images...)...)
 	return err
