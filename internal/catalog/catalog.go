@@ -117,6 +117,9 @@ func (d Distribution) Containerfile(toolchain string) string {
 		" && echo '%[1]s:x:10001:' >>/etc/group"+
 		" && mkdir -p /home/%[1]s /work /out"+
 		" && chown 10001:10001 /home/%[1]s /work /out\n", User)
+	// Go would otherwise download another version when go.mod asks for one, and
+	// the test would no longer use the distribution's own compiler.
+	b.WriteString("ENV GOTOOLCHAIN=local\n")
 	fmt.Fprintf(&b, "LABEL %s=image %s.distribution=%s\n", Label, Label, d.Name)
 	b.WriteString("WORKDIR /work\n")
 	return b.String()

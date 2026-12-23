@@ -90,6 +90,9 @@ func setup(t *testing.T, scenario string, files ...string) (calls func() [][]str
 	t.Setenv("DISTROLAB_ENGINE", "")
 	t.Setenv("FAKE_LOG", log)
 	t.Setenv("FAKE_SCENARIO", scenario)
+	// Under -race every process sleeps for a second before it exits, and the
+	// stand-in is started many times.
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	for _, f := range files {
 		if err := os.WriteFile(filepath.Join(project, f), nil, 0o600); err != nil {
 			t.Fatal(err)
@@ -242,7 +245,8 @@ func TestContainersAreIsolatedAndRemoved(t *testing.T) {
 					t.Errorf("missing %q in %s", want, line)
 				}
 			}
-			// Four limits of two minutes, and two minutes for the engine.
+			// Two minutes each for the copy, the version, the build, the run and
+			// the engine's own work.
 			if life := c[len(c)-1]; life != "600" {
 				t.Errorf("the container lives for %s seconds", life)
 			}

@@ -61,7 +61,7 @@ jobs:
   integration:
     name: ${{ matrix.distribution }} (${{ matrix.runner }}, ${{ matrix.engine }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -86,10 +86,10 @@ jobs:
           go build -o /tmp/distrolab ./cmd/distrolab
           cd testdata/languages
           for file in hello.c hello.rs hello.go; do
-            /tmp/distrolab run --on "$DISTROLAB_TEST_ON" --timeout 5m "$file" &
+            /tmp/distrolab run --on "$DISTROLAB_TEST_ON" --project . --timeout 5m "$file" &
           done
           wait
-      - run: go test -tags integration -v -timeout 15m ./integration
+      - run: go test -tags integration -v -timeout 6m ./integration
       - name: clean removes everything
         run: |
           /tmp/distrolab list

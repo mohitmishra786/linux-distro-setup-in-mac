@@ -35,6 +35,10 @@ type Options struct {
 // outputLimit is how much of each output stream is kept.
 const outputLimit = 1 << 20
 
+// setupTime bounds copying the project in and asking for the compiler's version.
+// The user's time limit is about their program, so it does not cover these.
+const setupTime = 2 * time.Minute
+
 // cleanupTime bounds the calls that must finish after an interrupt.
 const cleanupTime = 60 * time.Second
 
@@ -138,20 +142,20 @@ func (j *job) run(ctx context.Context) report.Result {
 	if err := j.copyIn(ctx); err != nil {
 		return finish(report.Error, "could not copy the project: %v", err)
 	}
-	if version, err := j.step(ctx, j.target.Language.VersionCommand()); err == nil {
+	if version, err := j.step(ctx, setupTime, j.target.Language.VersionCommand()); err == nil {
 		r.Compiler, _, _ = strings.Cut(version.Stdout, "\n")
 	}
 
 	command := j.target.Command
 	if len(j.target.Files) > 0 {
 		program := "/out/" + j.target.Output
-		r.Build, err = j.step(ctx, j.target.CompileCommand(program))
+		r.Build, err = j.step(ctx, j.Timeout, j.target.CompileCommand(program))
 		if status, reason := j.judge(ctx, "the build", r.Build, err); status != report.Pass {
 			return finish(status, "%s", reason)
 		}
 		command = append([]string{program}, j.target.ProgramArgs...)
 	}
-	r.Run, err = j.step(ctx, command)
+	r.Run, err = j.step(ctx, j.Timeout, command)
 	status, reason := j.judge(ctx, "the program", r.Run, err)
 
 	if j.Output != "" && (status == report.Pass || status == report.Fail) {
@@ -210,16 +214,16 @@ func (j *job) start(ctx context.Context, image string) (stop func(), err error) 
 		Memory:  fmt.Sprint(j.Memory),
 		PIDs:    j.PIDs,
 		Network: j.Network,
-		// Copying in, the version, the build and the run each get the time
-		// limit. The rest is for the engine's own work.
-		Lifetime: 4*j.Timeout + 2*time.Minute,
+		// The copy, the version, the build and the run, and time for the
+		// engine's own work.
+		Lifetime: 2*setupTime + 2*j.Timeout + 2*time.Minute,
 	})
 	return stop, err
 }
 
 // copyIn copies the project to /work and gives it to the unprivileged user.
 func (j *job) copyIn(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, j.Timeout)
+	ctx, cancel := context.WithTimeout(ctx, setupTime)
 	defer cancel()
 	owner := catalog.User + ":" + catalog.User
 	for _, command := range [][]string{
@@ -229,7 +233,7 @@ func (j *job) copyIn(ctx context.Context) error {
 		var stderr limitedBuffer
 		status, err := j.engine.Exec(ctx, j.container, "root", "/", &stderr, &stderr, command...)
 		if errors.Is(err, context.DeadlineExceeded) {
-			return fmt.Errorf("it took longer than %s", j.Timeout)
+			return fmt.Errorf("it took longer than %s", setupTime)
 		}
 		if err != nil {
 			return err
@@ -242,8 +246,8 @@ func (j *job) copyIn(ctx context.Context) error {
 }
 
 // step runs one command as the unprivileged user in the project copy.
-func (j *job) step(ctx context.Context, command []string) (*report.Step, error) {
-	ctx, cancel := context.WithTimeout(ctx, j.Timeout)
+func (j *job) step(ctx context.Context, limit time.Duration, command []string) (*report.Step, error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	dir := "/work"
 	if j.target.Dir != "." {
@@ -287,7 +291,7 @@ func (j *job) judge(ctx context.Context, what string, s *report.Step, err error)
 // outOfMemory asks the container's control group whether the kernel killed a
 // process for lack of memory.
 func (j *job) outOfMemory(ctx context.Context) bool {
-	s, err := j.step(ctx, []string{"cat", "/sys/fs/cgroup/memory.events"})
+	s, err := j.step(ctx, setupTime, []string{"cat", "/sys/fs/cgroup/memory.events"})
 	if err != nil {
 		return false
 	}

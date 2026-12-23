@@ -108,12 +108,26 @@ func TestLanguages(t *testing.T) {
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			for _, r := range results(t, filepath.Join(testdata, "languages"), 0, file) {
+			// Without --project the Go file belongs to this repository's own
+			// module, which asks for a newer Go than some distributions have.
+			for _, r := range results(t, filepath.Join(testdata, "languages"), 0, "--project", ".", file) {
 				if r.Run.Stdout != want || r.Compiler == "" {
 					t.Errorf("%s: got %q from %q", r.Distribution, r.Run.Stdout, r.Compiler)
 				}
 			}
 		})
+	}
+}
+
+func TestGoStaysAtTheDistributionsVersion(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example\n\ngo 1.99.0\n")
+	write(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+	for _, r := range results(t, dir, 1, "--network", "main.go") {
+		if !strings.Contains(r.Build.Stderr, "requires go >= 1.99.0") {
+			t.Errorf("%s: got %q", r.Distribution, r.Build.Stderr)
+		}
 	}
 }
 
