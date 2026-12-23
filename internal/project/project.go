@@ -5,6 +5,7 @@ package project
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -188,6 +189,9 @@ func sourcePath(cwd, file string) (string, error) {
 		path = filepath.Join(cwd, path)
 	}
 	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%s: no such file", path)
+	}
 	if err != nil {
 		return "", err
 	}
