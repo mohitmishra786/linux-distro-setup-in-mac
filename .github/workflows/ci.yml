@@ -89,7 +89,7 @@ jobs:
             /tmp/distrolab run --on "$DISTROLAB_TEST_ON" --project . --timeout 5m "$file" &
           done
           wait
-      - run: go test -tags integration -v -timeout 6m ./integration
+      - run: go test -tags integration -skip TestDefaultSet -v -timeout 6m ./integration
       - name: clean removes everything
         run: |
           /tmp/distrolab list
@@ -116,3 +116,9 @@ jobs:
       - run: /tmp/distrolab run testdata/libc/libc.c
       - name: The second run reuses the images
         run: /tmp/distrolab run --verbose testdata/libc/libc.c
+      - name: The known differences are found
+        run: go test -tags integration -run TestDefaultSet -v ./integration
+      - name: Show the comparison
+        run: |
+          /tmp/distrolab diff --all testdata/languages/hello.c
+          /tmp/distrolab diff --format markdown testdata/languages/hello.c >>"$GITHUB_STEP_SUMMARY"

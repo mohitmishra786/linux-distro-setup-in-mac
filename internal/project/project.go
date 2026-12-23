@@ -9,6 +9,8 @@ import (
 	"os/user"
 	"path/filepath"
 	"strings"
+
+	"github.com/mohitmishra786/distrolab/internal/config"
 )
 
 // Language is a language DistroLab can compile.
@@ -56,9 +58,15 @@ func (t *Target) CompileCommand(path string) []string {
 	return append(append(args, t.Files...), t.CompilerArgs...)
 }
 
-// Files describes a run that compiles source files. projectDir may be empty.
-func Files(projectDir string, files, compilerArgs, programArgs []string) (*Target, error) {
-	cwd, err := workingDir()
+// Location says where a run starts from.
+type Location struct {
+	Dir     string // paths are relative to this, empty for the current directory
+	Project string // directory to copy, empty to look for it
+}
+
+// Files describes a run that compiles source files.
+func Files(from Location, files, compilerArgs, programArgs []string) (*Target, error) {
+	cwd, err := from.dir()
 	if err != nil {
 		return nil, err
 	}
@@ -73,14 +81,14 @@ func Files(projectDir string, files, compilerArgs, programArgs []string) (*Targe
 			return nil, fmt.Errorf("%s is %s and %s is %s, compile one language at a time", files[0], lang.Name, file, l.Name)
 		}
 		lang = l
-		if paths[i], err = sourcePath(file); err != nil {
+		if paths[i], err = sourcePath(cwd, file); err != nil {
 			return nil, err
 		}
 	}
 	if lang.Name == "rust" && len(files) > 1 {
 		return nil, errors.New("rustc takes one file, the crate root. Give only that file and load the others with mod")
 	}
-	root, err := findRoot(projectDir, filepath.Dir(paths[0]))
+	root, err := findRoot(from.Project, filepath.Dir(paths[0]))
 	if err != nil {
 		return nil, err
 	}
@@ -107,12 +115,12 @@ func Files(projectDir string, files, compilerArgs, programArgs []string) (*Targe
 
 // Command describes a run that executes a command in a copy of the project.
 // language may be empty, then it follows from the files in the project.
-func Command(projectDir, language string, command []string) (*Target, error) {
-	cwd, err := workingDir()
+func Command(from Location, language string, command []string) (*Target, error) {
+	cwd, err := from.dir()
 	if err != nil {
 		return nil, err
 	}
-	root, err := findRoot(projectDir, cwd)
+	root, err := findRoot(from.Project, cwd)
 	if err != nil {
 		return nil, err
 	}
@@ -160,37 +168,42 @@ func languageOf(file string) (Language, error) {
 	return Language{}, fmt.Errorf("%s is not a C, C++, Rust or Go source file. To run a command, put -- before it: distrolab run -- make test", file)
 }
 
-func workingDir() (string, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", err
+func (l Location) dir() (string, error) {
+	dir := l.Dir
+	if dir == "" {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		dir = cwd
 	}
-	return filepath.EvalSymlinks(cwd)
+	return filepath.EvalSymlinks(dir)
 }
 
 // sourcePath resolves symbolic links in the directory part, so that the path can
 // be compared with the project directory.
-func sourcePath(file string) (string, error) {
-	info, err := os.Stat(file)
+func sourcePath(cwd, file string) (string, error) {
+	path := file
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, path)
+	}
+	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a regular file", file)
 	}
-	abs, err := filepath.Abs(file)
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil {
 		return "", err
 	}
-	dir, err := filepath.EvalSymlinks(filepath.Dir(abs))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, filepath.Base(abs)), nil
+	return filepath.Join(dir, filepath.Base(path)), nil
 }
 
 // findRoot picks the directory to copy: the one the user named, or the nearest
-// parent of start that is the top of a Git repository, or start itself.
+// parent of start that has a distrolab.toml or is the top of a Git repository, or
+// start itself.
 func findRoot(named, start string) (string, error) {
 	root := start
 	if named != "" {
@@ -207,7 +220,7 @@ func findRoot(named, start string) (string, error) {
 		return root, nil
 	}
 	for dir := start; ; dir = filepath.Dir(dir) {
-		if exists(filepath.Join(dir, ".git")) {
+		if exists(filepath.Join(dir, ".git")) || exists(filepath.Join(dir, config.Name)) {
 			root = dir
 			break
 		}

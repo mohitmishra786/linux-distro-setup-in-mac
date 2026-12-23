@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,7 +66,17 @@ func fakeEngine(args []string) int {
 		container, command := args[5], args[6:]
 		switch {
 		case slices.Equal(command, []string{"gcc", "--version"}):
+			if scenario == "other compiler on alpine" && strings.HasSuffix(container, "alpine") {
+				fmt.Println("gcc (Fake) 2.0")
+				return 0
+			}
 			fmt.Println("gcc (Fake) 1.0\nmore")
+		case command[0] == "cat" && os.Getenv("FAKE_BINARY") != "":
+			data, err := os.ReadFile(os.Getenv("FAKE_BINARY"))
+			if err != nil {
+				panic(err)
+			}
+			os.Stdout.Write(data)
 		case command[0] == "gcc" && scenario == "compile error on alpine" && strings.HasSuffix(container, "alpine"):
 			fmt.Fprintln(os.Stderr, "hello.c:1:1: error: expected declaration")
 			return 1
@@ -156,7 +168,7 @@ func TestExitStatus(t *testing.T) {
 		{"unknown command", "", []string{"nope"}, 2, "unknown command"},
 		{"unknown distribution", "", []string{"run", "--on", "centos", "hello.c"}, 2, "unknown distribution"},
 		{"unknown architecture", "", []string{"run", "--arch", "sparc", "hello.c"}, 2, "unknown architecture"},
-		{"unknown format", "", []string{"run", "--format", "xml", "hello.c"}, 2, "unknown format"},
+		{"unknown format", "", []string{"run", "--format", "yaml", "hello.c"}, 2, "unknown format"},
 		{"memory overflow", "", []string{"run", "--memory", "17592186044416", "hello.c"}, 2, "--memory must be"},
 		{"engine goes away", "engine goes away", []string{"run", "--on", "alpine", "hello.c"}, 3, "stopped responding"},
 		{"unknown engine", "", []string{"--engine", "lxc", "run", "hello.c"}, 2, "unknown engine"},
@@ -364,5 +376,115 @@ func TestListJSON(t *testing.T) {
 	}
 	if len(got.Distributions) != 4 || len(got.Distributions[0].Ready) != 3 {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// linuxProgram builds a small ELF file, which also works on macOS.
+func linuxProgram(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	source, out := filepath.Join(dir, "main.go"), filepath.Join(dir, "main")
+	if err := os.WriteFile(source, []byte("package main\n\nfunc main() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("go", "build", "-o", out, source)
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0")
+	if msg, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, msg)
+	}
+	return out
+}
+
+func TestDiff(t *testing.T) {
+	program := linuxProgram(t)
+	setup(t, "other compiler on alpine", "hello.c")
+	t.Setenv("FAKE_BINARY", program)
+
+	status, stdout, stderr := distrolab("diff", "hello.c")
+	if status != 0 || !strings.Contains(stdout, "gcc 2.0") || strings.Contains(stdout, "exit status") {
+		t.Errorf("got status %d:\n%s%s", status, stdout, stderr)
+	}
+	if _, stdout, _ = distrolab("diff", "--all", "hello.c"); !strings.Contains(stdout, "static, not PIE") {
+		t.Errorf("--all:\n%s", stdout)
+	}
+	if status, _, _ = distrolab("diff", "--fail-on-difference", "hello.c"); status != ExitFail {
+		t.Errorf("--fail-on-difference: got status %d", status)
+	}
+	writeFile(t, "distrolab.toml", "expected_differences = [\"compiler\"]\n")
+	if status, stdout, _ = distrolab("diff", "--fail-on-difference", "hello.c"); status != 0 || !strings.Contains(stdout, "compiler (expected)") {
+		t.Errorf("expected difference: got status %d:\n%s", status, stdout)
+	}
+
+	_, stdout, _ = distrolab("diff", "--format", "json", "hello.c")
+	var got report.Report
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Results[0].ELF == nil || got.Results[0].ELF.Arch != "arm64" || !got.Properties[0].Differs || !got.Properties[0].Expected {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestDiffNeedsAnELFFile(t *testing.T) {
+	setup(t, "", "hello.c")
+	status, stdout, _ := distrolab("diff", "--on", "alpine", "hello.c")
+	if status != ExitFail || !strings.Contains(stdout, "/out/hello is not a readable ELF file") {
+		t.Errorf("got status %d:\n%s", status, stdout)
+	}
+}
+
+func writeFile(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestConfigFile(t *testing.T) {
+	calls := setup(t, "", "hello.c")
+	writeFile(t, "distrolab.toml", "files = [\"hello.c\"]\nprogram_args = [\"one\"]\non = [\"alpine\"]\nmemory = 256\n")
+	if status, stdout, stderr := distrolab("run"); status != 0 {
+		t.Fatalf("got status %d\n%s%s", status, stdout, stderr)
+	}
+	var started []string
+	ran := false
+	for _, c := range calls() {
+		if c[0] == "run" {
+			started = append(started, strings.Join(c, " "))
+		}
+		ran = ran || slices.Equal(c[max(0, len(c)-2):], []string{"/out/hello", "one"})
+	}
+	if len(started) != 1 || !strings.Contains(started[0], "alpine") || !strings.Contains(started[0], "--memory 268435456 ") || !ran {
+		t.Errorf("got %q, program with its argument: %v", started, ran)
+	}
+	// The command line wins.
+	if _, stdout, _ := distrolab("run", "--on", "fedora"); strings.Contains(stdout, "alpine") {
+		t.Errorf("got:\n%s", stdout)
+	}
+}
+
+func TestConfigErrorsAreUsageErrors(t *testing.T) {
+	setup(t, "", "hello.c")
+	for _, text := range []string{"nope = 1\n", "expected_differences = [\"colour\"]\n", "on = [\"centos\"]\n"} {
+		writeFile(t, "distrolab.toml", text)
+		if status, _, stderr := distrolab("run", "hello.c"); status != ExitUsage {
+			t.Errorf("%q: got status %d: %s", text, status, stderr)
+		}
+	}
+}
+
+func TestOtherFormats(t *testing.T) {
+	setup(t, "compile error on alpine", "hello.c")
+	_, stdout, _ := distrolab("run", "--format", "markdown", "hello.c")
+	if !strings.Contains(stdout, "| alpine | arm64 | fail |") || !strings.Contains(stdout, "```text\nhello.c:1:1: error") {
+		t.Errorf("markdown:\n%s", stdout)
+	}
+	_, stdout, _ = distrolab("run", "--format", "junit", "hello.c")
+	var suite struct {
+		Tests    int `xml:"tests,attr"`
+		Failures int `xml:"failures,attr"`
+	}
+	if err := xml.Unmarshal([]byte(stdout), &suite); err != nil || suite.Tests != 4 || suite.Failures != 1 {
+		t.Errorf("junit: %v, %+v in\n%s", err, suite, stdout)
 	}
 }

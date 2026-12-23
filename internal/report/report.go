@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
 	"time"
+
+	"github.com/mohitmishra786/distrolab/internal/elfinfo"
 )
 
 // Schema is the version of the JSON format. It goes up when a field changes its
@@ -50,6 +53,9 @@ type Result struct {
 	Build        *Step  `json:"build,omitempty"`
 	Run          *Step  `json:"run,omitempty"`
 	Output       string `json:"output_directory,omitempty"`
+
+	ELF           *elfinfo.Info `json:"elf,omitempty"` // the program, when it was compared
+	Documentation string        `json:"compiler_documentation,omitempty"`
 }
 
 // Engine names the container engine that was used.
@@ -69,6 +75,8 @@ type Report struct {
 	Command []string `json:"command,omitempty"`
 	Passed  bool     `json:"passed"`
 	Results []Result `json:"results"`
+
+	Properties []Property `json:"properties,omitempty"` // set by a comparison
 }
 
 // AllPassed reports whether the run counts as a success: something passed and
@@ -124,80 +132,106 @@ func (r *Report) Text(w io.Writer, verbose bool) error {
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "DISTRIBUTION\tARCH\tRESULT\tTIME\tCOMPILER")
-	emulated := false
 	for _, res := range r.Results {
-		arch := res.Arch
-		if res.Emulated {
-			arch += " (emulated)"
-			emulated = true
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", res.Distribution, arch, res.Status, res.elapsed(), res.Compiler)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", res.Distribution, res.arch(), res.Status, res.elapsed(), res.Compiler)
 	}
 	tw.Flush()
-	if emulated {
+	if len(r.emulated()) > 0 {
 		b.WriteString("\nEmulated results show whether the program works. Their times mean nothing.\n")
 	}
-	for _, res := range r.Results {
-		if res.Status != Pass {
-			fmt.Fprintf(&b, "\n%s: %s\n", res.Distribution, res.Reason)
-		} else if verbose {
-			fmt.Fprintf(&b, "\n%s: %s\n", res.Distribution, res.Status)
+	if verbose {
+		for _, res := range r.Results {
+			reason := res.Reason
+			if reason == "" {
+				reason = string(res.Status)
+			}
+			fmt.Fprintf(&b, "\n%s: %s\n", res.Distribution, reason)
+			writeStep(&b, "build", res.Build, true)
+			writeStep(&b, "run", res.Run, true)
 		}
-		if res.Status != Pass || verbose {
-			writeStep(&b, "build", res.Build, verbose)
-			writeStep(&b, "run", res.Run, verbose)
-		}
-	}
-	if !verbose {
+	} else {
+		r.failures(&b)
 		r.writeOutputs(&b)
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
 }
 
-// writeOutputs prints what the program wrote, once for all distributions on
-// which it wrote the same.
-func (r *Report) writeOutputs(b *strings.Builder) {
-	type output struct {
-		text      string
-		truncated bool
+// failures explains every result that is not a pass, with the end of its output.
+func (r *Report) failures(b *strings.Builder) {
+	for _, res := range r.Results {
+		if res.Status == Pass {
+			continue
+		}
+		fmt.Fprintf(b, "\n%s: %s\n", res.Distribution, res.Reason)
+		writeStep(b, "build", res.Build, false)
+		writeStep(b, "run", res.Run, false)
 	}
-	var order []output
-	groups := map[output][]string{}
+}
+
+// outputGroup is one output and the distributions on which it appeared.
+type outputGroup struct {
+	text      string
+	truncated bool
+	names     []string
+}
+
+// outputs groups what the program wrote, once for all distributions on which it
+// wrote the same.
+func (r *Report) outputs() []outputGroup {
+	var groups []outputGroup
 	for _, res := range r.Results {
 		if res.Status != Pass || res.Run == nil {
 			continue
 		}
-		out := output{res.Run.Stdout + res.Run.Stderr, res.Run.Truncated}
-		if groups[out] == nil {
-			order = append(order, out)
+		out := outputGroup{text: res.Run.Stdout + res.Run.Stderr, truncated: res.Run.Truncated}
+		i := slices.IndexFunc(groups, func(g outputGroup) bool { return g.text == out.text && g.truncated == out.truncated })
+		if i < 0 {
+			i = len(groups)
+			groups = append(groups, out)
 		}
-		groups[out] = append(groups[out], res.Distribution)
+		groups[i].names = append(groups[i].names, res.Distribution)
 	}
-	for _, out := range order {
-		names := strings.Join(groups[out], ", ")
-		if out.text == "" {
+	return groups
+}
+
+func (r *Report) writeOutputs(b *strings.Builder) {
+	for _, g := range r.outputs() {
+		names := strings.Join(g.names, ", ")
+		if g.text == "" {
 			fmt.Fprintf(b, "\nNo output on %s\n", names)
 			continue
 		}
-		fmt.Fprintf(b, "\nOutput on %s:\n%s", names, indent(out.text, 0))
-		if out.truncated {
+		fmt.Fprintf(b, "\nOutput on %s:\n%s", names, indent(g.text, 0))
+		if g.truncated {
 			b.WriteString(dropped)
 		}
 	}
 }
 
-func (r Result) elapsed() string {
+func (r Result) arch() string {
+	if r.Emulated {
+		return r.Arch + " (emulated)"
+	}
+	return r.Arch
+}
+
+// seconds is the time that the build and the run took together.
+func (r Result) seconds() float64 {
 	var total float64
 	for _, s := range []*Step{r.Build, r.Run} {
 		if s != nil {
 			total += s.Duration
 		}
 	}
+	return total
+}
+
+func (r Result) elapsed() string {
 	if r.Build == nil && r.Run == nil {
 		return "-"
 	}
-	return time.Duration(total * float64(time.Second)).Round(10 * time.Millisecond).String()
+	return time.Duration(r.seconds() * float64(time.Second)).Round(10 * time.Millisecond).String()
 }
 
 // dropped follows output that was cut at the size limit.

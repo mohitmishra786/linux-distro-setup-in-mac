@@ -30,7 +30,7 @@ func tree(t *testing.T, cwd string, files ...string) string {
 
 func TestFilesUseTheRepositoryAsProject(t *testing.T) {
 	root := tree(t, "src", ".git/HEAD", "include/a.h", "src/main.c", "src/util.c")
-	got, err := Files("", []string{"main.c", "util.c"}, []string{"-I../include"}, nil)
+	got, err := Files(Location{}, []string{"main.c", "util.c"}, []string{"-I../include"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +45,23 @@ func TestFilesUseTheRepositoryAsProject(t *testing.T) {
 
 func TestFilesWithoutARepositoryUseTheirDirectory(t *testing.T) {
 	root := tree(t, ".", "app/main.c", "other/big.bin")
-	got, err := Files("", []string{"app/main.c"}, nil, nil)
+	got, err := Files(Location{}, []string{"app/main.c"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Root != filepath.Join(root, "app") || got.Dir != "." || got.Files[0] != "./main.c" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestConfigFileMarksTheProject(t *testing.T) {
+	root := tree(t, ".", ".git/HEAD", "app/distrolab.toml", "app/src/main.c")
+	app := filepath.Join(root, "app")
+	got, err := Files(Location{Dir: app}, []string{"src/main.c"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Root != app || got.Dir != "." || got.Files[0] != "./src/main.c" {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -61,7 +73,7 @@ func TestLanguages(t *testing.T) {
 		"a.cc": "g++ -o /out/a ./a.cc", "a.C": "g++ -o /out/a ./a.C",
 		"a.rs": "rustc -o /out/a ./a.rs", "a.go": "go build -o /out/a ./a.go",
 	} {
-		got, err := Files("", []string{file}, nil, nil)
+		got, err := Files(Location{}, []string{file}, nil, nil)
 		if err != nil {
 			t.Errorf("%s: %v", file, err)
 			continue
@@ -85,7 +97,7 @@ func TestRejectedFiles(t *testing.T) {
 		"missing":             {"", []string{"none.c"}, "no such file"},
 		"outside the project": {filepath.Join(root, "in"), []string{"../out.c"}, "outside the project"},
 	} {
-		_, err := Files(test.project, test.files, nil, nil)
+		_, err := Files(Location{Project: test.project}, test.files, nil, nil)
 		if err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%s: got %v, want an error with %q", name, err, test.want)
 		}
@@ -95,10 +107,10 @@ func TestRejectedFiles(t *testing.T) {
 func TestHomeDirectoryIsNotCopied(t *testing.T) {
 	root := tree(t, ".", "hello.c")
 	t.Setenv("HOME", root)
-	if _, err := Files("", []string{"hello.c"}, nil, nil); err == nil || !strings.Contains(err.Error(), "--project") {
+	if _, err := Files(Location{}, []string{"hello.c"}, nil, nil); err == nil || !strings.Contains(err.Error(), "--project") {
 		t.Errorf("got %v", err)
 	}
-	if _, err := Files(root, []string{"hello.c"}, nil, nil); err != nil {
+	if _, err := Files(Location{Project: root}, []string{"hello.c"}, nil, nil); err != nil {
 		t.Errorf("naming the directory should allow it, got %v", err)
 	}
 }
@@ -106,7 +118,7 @@ func TestHomeDirectoryIsNotCopied(t *testing.T) {
 func TestCommandToolchain(t *testing.T) {
 	for file, want := range map[string]string{"Cargo.toml": "rust", "go.mod": "go", "Makefile": "c"} {
 		tree(t, ".", file)
-		got, err := Command("", "", []string{"make"})
+		got, err := Command(Location{}, "", []string{"make"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,10 +127,10 @@ func TestCommandToolchain(t *testing.T) {
 		}
 	}
 	tree(t, "module/cmd/app", ".git/HEAD", "Cargo.toml", "module/go.mod", "module/cmd/app/main.go")
-	if got, err := Command("", "", []string{"go", "test"}); err != nil || got.Language.Toolchain != "go" || got.Dir != "module/cmd/app" {
+	if got, err := Command(Location{}, "", []string{"go", "test"}); err != nil || got.Language.Toolchain != "go" || got.Dir != "module/cmd/app" {
 		t.Errorf("the nearest manifest should decide, got %+v, %v", got, err)
 	}
-	if _, err := Command("", "cobol", []string{"make"}); err == nil {
+	if _, err := Command(Location{}, "cobol", []string{"make"}); err == nil {
 		t.Error("an unknown language was accepted")
 	}
 }

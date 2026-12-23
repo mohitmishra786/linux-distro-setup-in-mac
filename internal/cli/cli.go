@@ -7,11 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strings"
-	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -19,9 +18,7 @@ import (
 
 	"github.com/mohitmishra786/distrolab/internal/catalog"
 	"github.com/mohitmishra786/distrolab/internal/engine"
-	"github.com/mohitmishra786/distrolab/internal/project"
 	"github.com/mohitmishra786/distrolab/internal/report"
-	"github.com/mohitmishra786/distrolab/internal/runner"
 )
 
 // Exit statuses. Scripts and the VS Code extension depend on them.
@@ -46,8 +43,8 @@ func versionString() string {
 	return "dev"
 }
 
-// failed is returned when the command worked and the tested program did not.
-var failed = errors.New("failed")
+// errFailed is returned when the command worked and the tested program did not.
+var errFailed = errors.New("failed")
 
 // internalError marks an error that is not the user's mistake.
 type internalError struct{ error }
@@ -68,7 +65,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case ctx.Err() != nil:
 		fmt.Fprintln(stderr, "distrolab: interrupted")
 		return ExitInterrupted
-	case errors.Is(err, failed):
+	case errors.Is(err, errFailed):
 		return ExitFail
 	case errors.As(err, &unavailable):
 		fmt.Fprintf(stderr, "distrolab: %v\n", err)
@@ -104,7 +101,7 @@ Exit status:
 	root.CompletionOptions.HiddenDefaultCmd = true
 	root.PersistentFlags().String("engine", os.Getenv("DISTROLAB_ENGINE"),
 		"container engine, docker or podman (default: the first that works, or $DISTROLAB_ENGINE)")
-	root.AddCommand(newRun(), newList(), newClean())
+	root.AddCommand(newRun(), newDiff(), newList(), newClean())
 	return root
 }
 
@@ -119,182 +116,11 @@ func detect(cmd *cobra.Command) (*engine.Engine, error) {
 	return engine.Detect(cmd.Context(), name)
 }
 
-func checkFormat(format string) error {
-	if format != "text" && format != "json" {
-		return fmt.Errorf("unknown format %q, use text or json", format)
+func checkFormat(format string, known ...string) error {
+	if !slices.Contains(known, format) {
+		return fmt.Errorf("unknown format %q, use one of %s", format, strings.Join(known, ", "))
 	}
 	return nil
-}
-
-type runFlags struct {
-	on           []string
-	arch         string
-	jobs         int
-	timeout      time.Duration
-	memory       int64
-	pids         int
-	network      bool
-	format       string
-	verbose      bool
-	strict       bool
-	project      string
-	output       string
-	lang         string
-	compilerArgs []string
-}
-
-func newRun() *cobra.Command {
-	var f runFlags
-	cmd := &cobra.Command{
-		Use:   "run FILE... [-- PROGRAM-ARGUMENT...] | run -- COMMAND...",
-		Short: "Build and run a program, or run a command, on each distribution",
-		Long: `Compile the files and run the program on each distribution. The compiler follows
-from the file type: C, C++, Rust or Go. With -- and no files before it, run a
-command in a copy of the project instead.
-
-The project is the Git repository around the files, or their directory when there
-is none. It is mounted read-only and copied, so nothing in it changes. Programs
-run as an unprivileged user without network access.`,
-		Example: `  distrolab run hello.c
-  distrolab run main.c util.c --compiler-arg=-Iinclude --compiler-arg=-lm
-  distrolab run hello.c -- an-argument
-  distrolab run --on alpine,fedora -- make test`,
-		RunE: func(cmd *cobra.Command, args []string) error { return run(cmd, args, &f) },
-	}
-	fl := cmd.Flags()
-	fl.StringSliceVar(&f.on, "on", nil, "distributions to use, separated by commas (default: see distrolab list)")
-	fl.StringVar(&f.arch, "arch", "native", "native, amd64 or arm64")
-	fl.IntVar(&f.jobs, "jobs", 0, "distributions to run at once (default: from the engine's CPUs and memory)")
-	fl.DurationVar(&f.timeout, "timeout", 2*time.Minute, "time limit for the build and again for the run")
-	fl.Int64Var(&f.memory, "memory", 2048, "memory limit for each container in MiB")
-	fl.IntVar(&f.pids, "pids", 512, "limit on processes and threads in each container")
-	fl.BoolVar(&f.network, "network", false, "allow network access")
-	fl.StringVar(&f.format, "format", "text", "text or json")
-	fl.BoolVarP(&f.verbose, "verbose", "v", false, "show commands and the full output of every step")
-	fl.BoolVar(&f.strict, "strict", false, "fail when a distribution is not available, such as for lack of the toolchain")
-	fl.StringVar(&f.project, "project", "", "directory to copy into the containers")
-	fl.StringVar(&f.output, "output", "", "new directory for build products (what a command writes to /out)")
-	fl.StringVar(&f.lang, "lang", "", "toolchain for a command: c, c++, rust or go (default: from Cargo.toml or go.mod, else c)")
-	fl.StringArrayVar(&f.compilerArgs, "compiler-arg", nil, "argument for the compiler, can be repeated")
-	return cmd
-}
-
-func run(cmd *cobra.Command, args []string, f *runFlags) error {
-	target, err := f.target(cmd, args)
-	if err != nil {
-		return err
-	}
-	if err := f.check(); err != nil {
-		return err
-	}
-	list, err := catalog.Load()
-	if err != nil {
-		return internalError{err}
-	}
-	dists, err := list.Select(f.on)
-	if err != nil {
-		return err
-	}
-	eng, err := detect(cmd)
-	if err != nil {
-		return err
-	}
-
-	log := logger(cmd.ErrOrStderr())
-	for _, d := range dists {
-		if d.Expired(time.Now()) {
-			log("%s: support ended on %s", d.Name, d.EndOfLife.Format(time.DateOnly))
-		}
-	}
-	o := runner.Options{
-		Jobs: f.jobs, Timeout: f.timeout, Memory: f.memory << 20, PIDs: f.pids,
-		Network: f.network, Output: f.output, Log: log,
-	}
-	if f.arch != "native" {
-		o.Arch = f.arch
-	}
-	results, err := runner.Run(cmd.Context(), eng, dists, target, o)
-	if err != nil {
-		return err
-	}
-	rep := &report.Report{
-		Schema:  report.Schema,
-		Version: versionString(),
-		Engine:  report.Engine{Name: eng.Name, Version: eng.Version, Arch: eng.Arch},
-		Project: target.Root,
-		Files:   target.Files,
-		Command: target.Command,
-		Passed:  report.AllPassed(results, f.strict),
-		Results: results,
-	}
-	if f.format == "json" {
-		err = rep.JSON(cmd.OutOrStdout())
-	} else {
-		err = rep.Text(cmd.OutOrStdout(), f.verbose)
-	}
-	if err != nil {
-		return internalError{err}
-	}
-	if !rep.Passed {
-		return failed
-	}
-	return nil
-}
-
-// target reads the positional arguments: files, then optionally -- and the
-// program's arguments, or -- and a command.
-func (f *runFlags) target(cmd *cobra.Command, args []string) (*project.Target, error) {
-	files, rest := args, []string(nil)
-	if dash := cmd.ArgsLenAtDash(); dash >= 0 {
-		files, rest = args[:dash], args[dash:]
-	}
-	switch {
-	case len(files) > 0 && f.lang != "":
-		return nil, errors.New("--lang is for commands, the language of a file follows from its name")
-	case len(files) > 0:
-		return project.Files(f.project, files, f.compilerArgs, rest)
-	case len(rest) == 0:
-		return nil, errors.New("give a source file, or -- and a command")
-	case len(f.compilerArgs) > 0:
-		return nil, errors.New("--compiler-arg needs a source file")
-	}
-	return project.Command(f.project, f.lang, rest)
-}
-
-// check validates the flags that need no engine.
-func (f *runFlags) check() error {
-	switch {
-	case f.arch != "native" && f.arch != "amd64" && f.arch != "arm64":
-		return fmt.Errorf("unknown architecture %q, use native, amd64 or arm64", f.arch)
-	case f.jobs < 0:
-		return errors.New("--jobs cannot be negative")
-	case f.timeout < time.Second:
-		return errors.New("--timeout must be at least 1s")
-	case f.memory < 64 || f.memory > math.MaxInt64>>20:
-		return errors.New("--memory must be at least 64, in MiB")
-	case f.pids < 16:
-		return errors.New("--pids must be at least 16")
-	}
-	if f.output != "" {
-		entries, err := os.ReadDir(f.output)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		if len(entries) > 0 {
-			return fmt.Errorf("--output: %s already has files in it", f.output)
-		}
-	}
-	return checkFormat(f.format)
-}
-
-// logger writes progress lines from several goroutines.
-func logger(w io.Writer) func(string, ...any) {
-	var mu sync.Mutex
-	return func(format string, args ...any) {
-		mu.Lock()
-		defer mu.Unlock()
-		fmt.Fprintf(w, format+"\n", args...)
-	}
 }
 
 // listEntry is one distribution in "distrolab list --format json".
@@ -317,7 +143,7 @@ func newList() *cobra.Command {
 		Short: "Show the distributions, their architectures and which images are built",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := checkFormat(format); err != nil {
+			if err := checkFormat(format, "text", "json"); err != nil {
 				return err
 			}
 			list, err := catalog.Load()
