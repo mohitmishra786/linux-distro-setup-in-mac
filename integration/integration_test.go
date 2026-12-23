@@ -1,0 +1,361 @@
+//go:build integration
+
+// Package integration runs the real command against a real container engine.
+//
+//	DISTROLAB_TEST_ON=alpine go test -tags integration ./integration
+//
+// DISTROLAB_TEST_ON limits the tests to some distributions, separated by commas.
+// CI uses it to test each distribution in its own job.
+package integration
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/catalog"
+	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
+)
+
+var (
+	binary   string
+	testdata string
+	on       = os.Getenv("DISTROLAB_TEST_ON")
+	engine   = "docker"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(func() int {
+		if e := os.Getenv("DISTROLAB_ENGINE"); e != "" {
+			engine = e
+		}
+		if on == "" {
+			list, err := catalog.Load()
+			if err != nil {
+				panic(err)
+			}
+			on = strings.Join(list.Names(), ",")
+		}
+		dir, err := os.MkdirTemp("", "distrolab-integration-")
+		if err != nil {
+			panic(err)
+		}
+		defer os.RemoveAll(dir)
+		binary = filepath.Join(dir, "distrolab")
+		if out, err := exec.Command("go", "build", "-o", binary, "../cmd/distrolab").CombinedOutput(); err != nil {
+			fmt.Printf("%s", out)
+			return 1
+		}
+		if testdata, err = filepath.Abs("../testdata"); err != nil {
+			panic(err)
+		}
+		return m.Run()
+	}())
+}
+
+// run calls distrolab in dir and returns its exit status and output.
+func run(t *testing.T, dir string, args ...string) (status int, stdout, stderr string) {
+	t.Helper()
+	cmd := exec.Command(binary, args...)
+	var out, errOut bytes.Buffer
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &errOut
+	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
+		t.Fatal(err)
+	}
+	return cmd.ProcessState.ExitCode(), out.String(), errOut.String()
+}
+
+// results calls "distrolab run" and checks its exit status. There is one result
+// for each distribution under test.
+func results(t *testing.T, dir string, want int, args ...string) []report.Result {
+	t.Helper()
+	status, stdout, stderr := run(t, dir, append([]string{"run", "--on", on, "--format", "json"}, args...)...)
+	if status != want {
+		t.Fatalf("exit status %d, want %d\n%s%s", status, want, stdout, stderr)
+	}
+	var r report.Report
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+		t.Fatalf("%v in %q", err, stdout)
+	}
+	if n := len(strings.Split(on, ",")); len(r.Results) != n {
+		t.Fatalf("%d results for %d distributions", len(r.Results), n)
+	}
+	return r.Results
+}
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLanguages(t *testing.T) {
+	for file, want := range map[string]string{
+		"hello.c": "hello c\n", "hello.cpp": "hello c++\n", "hello.rs": "hello rust\n", "hello.go": "hello go\n",
+	} {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			for _, r := range results(t, filepath.Join(testdata, "languages"), 0, file) {
+				if r.Run.Stdout != want || r.Compiler == "" {
+					t.Errorf("%s: got %q from %q", r.Distribution, r.Run.Stdout, r.Compiler)
+				}
+			}
+		})
+	}
+}
+
+func TestProgramArguments(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, filepath.Join(testdata, "languages"), 0, "hello.c", "--", "a b;c") {
+		if r.Run.Stdout != "hello a b;c\n" {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+}
+
+func TestCrash(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, testdata, 1, "crash/crash.c") {
+		if r.Status != report.Fail || r.Run.ExitCode != 139 || r.Run.Signal != "SIGSEGV" {
+			t.Errorf("%s: got %+v, run %+v", r.Distribution, r, r.Run)
+		}
+	}
+}
+
+func TestHang(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, testdata, 1, "--timeout", "10s", "hang/hang.c") {
+		if r.Status != report.Timeout || !strings.Contains(r.Reason, "the program did not finish within 10s") {
+			t.Errorf("%s: got %s, %s", r.Distribution, r.Status, r.Reason)
+		}
+	}
+}
+
+func TestCompileError(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "broken.c"), "int main(void) { return x; }\n")
+	for _, r := range results(t, dir, 1, "broken.c") {
+		if r.Status != report.Fail || r.Run != nil || !strings.Contains(r.Build.Stderr, "broken.c:1:") {
+			t.Errorf("%s: got %+v, build %+v", r.Distribution, r, r.Build)
+		}
+	}
+}
+
+func TestHeaderInAnotherDirectoryAndSecondFile(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, filepath.Join(testdata, "header", "src"), 0, "main.c", "punctuation.c") {
+		if r.Run.Stdout != "hello from a header!\n" {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+}
+
+func TestOddNames(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "a project, with;odd $(names)")
+	name := "a b;touch injected;.c"
+	write(t, filepath.Join(dir, name), "#include <stdio.h>\nint main(void) { puts(__FILE__); }\n")
+	for _, r := range results(t, dir, 0, name) {
+		if r.Run.Stdout != "./"+name+"\n" {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+}
+
+func TestLibcDifference(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, testdata, 0, "libc/libc.c") {
+		want := "glibc\n"
+		if r.Distribution == "alpine" {
+			want = "not glibc\n"
+		}
+		if r.Run.Stdout != want {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+}
+
+func TestNativeArchitecture(t *testing.T) {
+	t.Parallel()
+	machine := map[string]string{"amd64": "x86_64\n", "arm64": "aarch64\n"}[runtime.GOARCH]
+	for _, r := range results(t, testdata, 0, "--", "uname", "-m") {
+		if r.Run.Stdout != machine || r.Emulated {
+			t.Errorf("%s: got %q, emulated %v", r.Distribution, r.Run.Stdout, r.Emulated)
+		}
+	}
+}
+
+func TestCommandInACopyOfTheProject(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "Makefile"), "test:\n\techo changed >file\n\tcat file\n")
+	write(t, filepath.Join(dir, "file"), "original\n")
+	for _, r := range results(t, dir, 0, "--", "make", "-s", "test") {
+		if r.Run.Stdout != "changed\n" {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "file")); err != nil || string(got) != "original\n" {
+		t.Errorf("the project was changed: %q, %v", got, err)
+	}
+	for _, r := range results(t, dir, 1, "--", "touch", "/src/new") {
+		if !strings.Contains(r.Run.Stderr, "Read-only") {
+			t.Errorf("%s: got %q", r.Distribution, r.Run.Stderr)
+		}
+	}
+}
+
+func TestIsolation(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "show.sh"), "id -u; ls /sys/class/net; grep NoNewPrivs /proc/self/status\n")
+	for _, r := range results(t, dir, 0, "--", "sh", "show.sh") {
+		if got := strings.Fields(r.Run.Stdout); !slices.Equal(got, []string{"10001", "lo", "NoNewPrivs:", "1"}) {
+			t.Errorf("%s: got %q", r.Distribution, got)
+		}
+	}
+	for _, r := range results(t, dir, 0, "--network", "--", "ls", "/sys/class/net") {
+		if !strings.Contains(r.Run.Stdout, "eth0") {
+			t.Errorf("%s: --network gave %q", r.Distribution, r.Run.Stdout)
+		}
+	}
+}
+
+func TestMemoryLimit(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "eat.c"), `#include <stdlib.h>
+#include <string.h>
+
+int main(void) {
+    for (;;) {
+        char *p = malloc(1 << 20);
+        if (!p) return 3;
+        memset(p, 1, 1 << 20);
+    }
+}
+`)
+	for _, r := range results(t, dir, 1, "--memory", "256", "eat.c") {
+		if r.Reason != "the program used more than the memory limit of 256 MiB" {
+			t.Errorf("%s: got %q", r.Distribution, r.Reason)
+		}
+	}
+}
+
+func TestEndlessOutputIsCut(t *testing.T) {
+	t.Parallel()
+	for _, r := range results(t, testdata, 1, "--timeout", "5s", "--", "yes") {
+		if r.Status != report.Timeout || !r.Run.Truncated || len(r.Run.Stdout) != 1<<20 {
+			t.Errorf("%s: %s with %d bytes, truncated %v", r.Distribution, r.Status, len(r.Run.Stdout), r.Run.Truncated)
+		}
+	}
+}
+
+func TestBuildProducts(t *testing.T) {
+	t.Parallel()
+	out := filepath.Join(t.TempDir(), "products")
+	for _, r := range results(t, filepath.Join(testdata, "languages"), 0, "--output", out, "hello.c") {
+		file := filepath.Join(out, r.Distribution+"-"+r.Arch, "hello")
+		data, err := os.ReadFile(file)
+		if err != nil || !bytes.HasPrefix(data, []byte("\x7fELF")) {
+			t.Errorf("%s: %s is not an ELF file: %v", r.Distribution, file, err)
+		}
+	}
+}
+
+// A project directory has at most one run in these tests, so the containers that
+// mount it belong to that run.
+func containers(t *testing.T, project string) []string {
+	t.Helper()
+	out, err := exec.Command(engine, "ps", "--all", "--quiet", "--filter", "volume="+project).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Fields(string(out))
+}
+
+func TestInterruptLeavesNoContainers(t *testing.T) {
+	t.Parallel()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := os.ReadFile(filepath.Join(testdata, "hang", "hang.c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "hang.c"), string(source))
+
+	cmd := exec.Command(binary, "run", "--on", on, "hang.c")
+	cmd.Dir = dir
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(4 * time.Minute); len(containers(t, dir)) == 0; time.Sleep(200 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no container appeared")
+		}
+	}
+	if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+	if status := cmd.ProcessState.ExitCode(); status != 130 {
+		t.Errorf("exit status %d, want 130", status)
+	}
+	if left := containers(t, dir); len(left) > 0 {
+		t.Errorf("containers left behind: %v", left)
+	}
+}
+
+// The data file has to match the registry it was taken from.
+func TestArchitecturesMatchTheRegistry(t *testing.T) {
+	t.Parallel()
+	list, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dists, err := list.Select(strings.Split(on, ","))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dists {
+		out, err := exec.Command(engine, "manifest", "inspect", d.Reference()).Output()
+		if err != nil {
+			t.Errorf("%s: %v", d.Name, err)
+			continue
+		}
+		var index struct {
+			Manifests []struct {
+				Platform struct{ OS, Architecture string }
+			}
+		}
+		if err := json.Unmarshal(out, &index); err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		for _, m := range index.Manifests {
+			if a := m.Platform.Architecture; m.Platform.OS == "linux" && (a == "amd64" || a == "arm64") {
+				found = append(found, a)
+			}
+		}
+		slices.Sort(found)
+		if !slices.Equal(found, d.Architectures) {
+			t.Errorf("%s: the registry has %v, the list says %v", d.Name, found, d.Architectures)
+		}
+	}
+}

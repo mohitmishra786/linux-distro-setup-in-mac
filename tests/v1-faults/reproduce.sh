@@ -136,6 +136,10 @@ fault_11() {
 }
 
 fault_12() {
+    if ! can_run_amd64; then
+        echo "SKIPPED 12: this machine cannot run linux/amd64 images"
+        return
+    fi
     local image out
     image="$(grep -o 'centos:7' "$V1/docker-compose.yml")"
     out="$(docker run --rm --platform linux/amd64 centos:7 yum -q makecache 2>&1)"

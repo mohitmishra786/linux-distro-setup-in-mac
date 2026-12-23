@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main, cli]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.27"
+
+jobs:
+  unit:
+    name: Unit (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go test -race ./...
+
+  static:
+    name: Format, vet and cross-compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go vet -tags integration ./integration
+      - name: Every release target compiles
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            echo "$target"
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null ./cmd/distrolab
+          done
+
+  integration:
+    name: ${{ matrix.distribution }} (${{ matrix.runner }}, ${{ matrix.engine }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        distribution: [ubuntu-24.04, debian-stable, fedora, alpine]
+        engine: [docker]
+        include:
+          - { runner: ubuntu-24.04, distribution: alpine, engine: podman }
+          - { runner: ubuntu-24.04, distribution: fedora, engine: podman }
+    env:
+      DISTROLAB_TEST_ON: ${{ matrix.distribution }}
+      DISTROLAB_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build the images first, side by side
+        run: |
+          go build -o /tmp/distrolab ./cmd/distrolab
+          cd testdata/languages
+          for file in hello.c hello.rs hello.go; do
+            /tmp/distrolab run --on "$DISTROLAB_TEST_ON" --timeout 5m "$file" &
+          done
+          wait
+      - run: go test -tags integration -v -timeout 15m ./integration
+      - name: clean removes everything
+        run: |
+          /tmp/distrolab list
+          /tmp/distrolab clean
+          test -z "$($DISTROLAB_ENGINE images --quiet --filter label=distrolab=image)"
+          test -z "$($DISTROLAB_ENGINE ps --all --quiet --filter label=distrolab=container)"
+
+  all-distributions:
+    name: Default set (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go build -o /tmp/distrolab ./cmd/distrolab
+      - run: /tmp/distrolab run testdata/libc/libc.c
+      - name: The second run reuses the images
+        run: /tmp/distrolab run --verbose testdata/libc/libc.c

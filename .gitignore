@@ -228,3 +228,7 @@ code/
 *.swo
 .#*
 \#*#
+
+# The distrolab command
+/distrolab
+/build/

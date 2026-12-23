@@ -1,0 +1,76 @@
+# The distributions DistroLab knows.
+#
+# digest is the multi-architecture index the tag pointed to on the date in
+# "checked". architectures lists what that index holds out of amd64 and arm64.
+# A CI test compares both with the registry.
+#
+# install is the command that installs packages. {packages} is replaced with the
+# names listed under toolchains. A toolchain that is not listed is reported as
+# "not available" for that distribution. end_of_life is the end of the vendor's
+# regular support, from https://endoflife.date.
+
+checked = 2026-12-24
+
+[[distribution]]
+name = "ubuntu-24.04"
+title = "Ubuntu 24.04 LTS"
+image = "docker.io/library/ubuntu"
+tag = "24.04"
+digest = "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
+architectures = ["amd64", "arm64"]
+package_manager = "apt"
+install = "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} && rm -rf /var/lib/apt/lists/*"
+end_of_life = 2029-05-31
+default = true
+[distribution.toolchains]
+c = ["gcc", "g++", "libc6-dev", "make"]
+rust = ["rustc", "cargo"]
+go = ["golang-go"]
+
+[[distribution]]
+name = "debian-stable"
+title = "Debian stable (13, trixie)"
+image = "docker.io/library/debian"
+tag = "stable"
+digest = "sha256:ff3b1776d1a6a29b419a61ce259cbdfbaf39bf72f4341127efe214cf96d16dbf"
+architectures = ["amd64", "arm64"]
+package_manager = "apt"
+install = "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} && rm -rf /var/lib/apt/lists/*"
+end_of_life = 2028-08-09
+default = true
+[distribution.toolchains]
+c = ["gcc", "g++", "libc6-dev", "make"]
+rust = ["rustc", "cargo"]
+go = ["golang-go"]
+
+[[distribution]]
+name = "fedora"
+title = "Fedora 45"
+image = "docker.io/library/fedora"
+tag = "latest"
+digest = "sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
+architectures = ["amd64", "arm64"]
+package_manager = "dnf"
+install = "dnf install -y --setopt=install_weak_deps=False {packages} && dnf clean all"
+end_of_life = 2027-12-08
+default = true
+[distribution.toolchains]
+c = ["gcc", "gcc-c++", "glibc-devel", "make"]
+rust = ["rust", "cargo"]
+go = ["golang"]
+
+[[distribution]]
+name = "alpine"
+title = "Alpine 3.25"
+image = "docker.io/library/alpine"
+tag = "latest"
+digest = "sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
+architectures = ["amd64", "arm64"]
+package_manager = "apk"
+install = "apk add --no-cache {packages}"
+end_of_life = 2028-11-01
+default = true
+[distribution.toolchains]
+c = ["gcc", "g++", "musl-dev", "make"]
+rust = ["rust", "cargo"]
+go = ["go"]
