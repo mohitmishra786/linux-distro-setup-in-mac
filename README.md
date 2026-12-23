@@ -1,3 +1,50 @@
+# DistroLab
+
+DistroLab answers one question: does this program build and behave the same on every Linux distribution?
+
+This repository holds two versions. The `distrolab` command below is new and not released yet. The Docker Compose setup and the VS Code extension 1.0.7, described [further down](#linux-distro-testing-environment), are the old version.
+
+## The distrolab command
+
+It needs Docker or Podman. To build it, use Go 1.26 or newer:
+
+```bash
+go build ./cmd/distrolab
+```
+
+```text
+$ distrolab run testdata/libc/libc.c
+DISTRIBUTION   ARCH   RESULT  TIME   COMPILER
+ubuntu-24.04   arm64  pass    2.19s  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+debian-stable  arm64  pass    1.96s  gcc (Debian 14.2.0-19) 14.2.0
+fedora         arm64  pass    2.05s  gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+alpine         arm64  pass    1.42s  gcc (Alpine 15.2.0) 15.2.0
+
+Output on ubuntu-24.04, debian-stable, fedora:
+    glibc
+
+Output on alpine:
+    not glibc
+```
+
+| Command | What it does |
+|---|---|
+| `distrolab run hello.c` | Compiles and runs a C, C++, Rust or Go program on each distribution |
+| `distrolab run main.c util.c --compiler-arg=-lm -- input.txt` | Passes arguments to the compiler and to the program |
+| `distrolab run -- make test` | Runs a command in a copy of the project |
+| `distrolab list` | Shows the distributions, their architectures and which images are built |
+| `distrolab clean` | Removes DistroLab's images and containers |
+
+`distrolab run --help` lists the options. `--on` chooses distributions, `--arch` the architecture, and `--format json` writes the results for other programs.
+
+The first run on a distribution builds an image with the compiler and needs the network. Later runs reuse it.
+
+**What a program can reach.** Each run gets a new container, which is removed afterwards, also after Ctrl-C. The project is mounted read-only and copied, so your files do not change. The program runs as an unprivileged user, without network access, within 2 GiB of memory, 512 processes and 2 minutes. Options change the limits and allow the network.
+
+**What counts as the project.** The Git repository around the file, or the file's own directory when there is none. All of it is copied into each container. `--project` names another directory.
+
+**Exit status.** 0 when every tested distribution passes, 1 when one fails or none could be tested, 2 for a mistake in the command line, 3 when Docker or Podman is missing or does not respond, 130 after Ctrl-C.
+
 # Linux Distro Testing Environment
 
 A Docker-based setup for testing code across multiple Linux distributions from macOS. Perfect for book writing, cross-distribution testing, and ensuring code compatibility.
