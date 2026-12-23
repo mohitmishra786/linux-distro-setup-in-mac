@@ -1,0 +1,33 @@
+name: Version 1 faults
+
+# Shows that the faults listed in docs/v1-faults.md are real, using the 1.0.7
+# source from git history. It runs only when the reproduction itself changes.
+on:
+  push:
+    branches: [cli]
+    paths:
+      - tests/v1-faults/**
+      - .github/workflows/v1-faults.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v1-faults-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reproduce:
+    name: Reproduce (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tests/v1-faults/reproduce.sh

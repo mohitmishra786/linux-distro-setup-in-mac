@@ -1,0 +1,368 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
+)
+
+// These tests replace the container engine with this test program under the name
+// docker. It records its arguments and answers as the scenario says. So they run
+// where there is no engine, such as the hosted macOS runners.
+
+func TestMain(m *testing.M) {
+	if filepath.Base(os.Args[0]) == "docker" {
+		os.Exit(fakeEngine(os.Args[1:]))
+	}
+	os.Exit(m.Run())
+}
+
+func fakeEngine(args []string) int {
+	scenario := os.Getenv("FAKE_SCENARIO")
+	line, _ := json.Marshal(args)
+	log, err := os.OpenFile(os.Getenv("FAKE_LOG"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Fprintf(log, "%s\n", line)
+	log.Close()
+
+	if scenario == "engine goes away" {
+		// It is gone from the moment the container has to be removed.
+		if data, _ := os.ReadFile(os.Getenv("FAKE_LOG")); strings.Contains(string(data), `["rm"`) {
+			fmt.Fprintln(os.Stderr, "Cannot connect to the Docker daemon")
+			return 1
+		}
+	}
+
+	switch args[0] {
+	case "info":
+		if scenario == "engine down" {
+			fmt.Println(`{"ServerErrors":["Cannot connect to the Docker daemon"]}`)
+			return 1
+		}
+		fmt.Println(`{"ServerVersion":"28.0.4","Architecture":"aarch64","NCPU":8,"MemTotal":17179869184}`)
+	case "image":
+		if scenario == "image build fails" {
+			return 1
+		}
+	case "build":
+		fmt.Fprintln(os.Stderr, "E: Unable to locate package gcc")
+		return 100
+	case "inspect":
+		fmt.Println("true")
+	case "exec":
+		container, command := args[5], args[6:]
+		switch {
+		case slices.Equal(command, []string{"gcc", "--version"}):
+			fmt.Println("gcc (Fake) 1.0\nmore")
+		case command[0] == "gcc" && scenario == "compile error on alpine" && strings.HasSuffix(container, "alpine"):
+			fmt.Fprintln(os.Stderr, "hello.c:1:1: error: expected declaration")
+			return 1
+		case strings.HasPrefix(command[0], "/out/"):
+			if scenario == "crash" {
+				return 139
+			}
+			if scenario == "hang" {
+				time.Sleep(time.Minute)
+			}
+			fmt.Println("hello")
+		}
+	}
+	return 0
+}
+
+// setup puts the stand-in engine first on the path, creates source files in a new
+// project and makes it the current directory.
+func setup(t *testing.T, scenario string, files ...string) (calls func() [][]string) {
+	t.Helper()
+	bin, project := t.TempDir(), t.TempDir()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(self, filepath.Join(bin, "docker")); err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(bin, "log")
+	t.Setenv("PATH", bin)
+	t.Setenv("DISTROLAB_ENGINE", "")
+	t.Setenv("FAKE_LOG", log)
+	t.Setenv("FAKE_SCENARIO", scenario)
+	// Under -race every process sleeps for a second before it exits, and the
+	// stand-in is started many times.
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(project, f), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(project)
+	return func() [][]string {
+		data, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out [][]string
+		for line := range strings.Lines(string(data)) {
+			var args []string
+			if err := json.Unmarshal([]byte(line), &args); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, args)
+		}
+		return out
+	}
+}
+
+func distrolab(args ...string) (status int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	status = Main(context.Background(), args, &out, &errOut)
+	return status, out.String(), errOut.String()
+}
+
+func count(calls [][]string, command string) int {
+	n := 0
+	for _, c := range calls {
+		if c[0] == command {
+			n++
+		}
+	}
+	return n
+}
+
+func TestExitStatus(t *testing.T) {
+	for _, test := range []struct {
+		name, scenario string
+		args           []string
+		want           int
+		message        string
+	}{
+		{"all pass", "", []string{"run", "hello.c"}, 0, ""},
+		{"one build fails", "compile error on alpine", []string{"run", "hello.c"}, 1, ""},
+		{"program crashes", "crash", []string{"run", "hello.c"}, 1, ""},
+		{"image build fails", "image build fails", []string{"run", "hello.c"}, 1, ""},
+		{"no arguments", "", []string{"run"}, 2, "give a source file"},
+		{"unknown flag", "", []string{"run", "--nope", "hello.c"}, 2, "unknown flag"},
+		{"unknown command", "", []string{"nope"}, 2, "unknown command"},
+		{"unknown distribution", "", []string{"run", "--on", "centos", "hello.c"}, 2, "unknown distribution"},
+		{"unknown architecture", "", []string{"run", "--arch", "sparc", "hello.c"}, 2, "unknown architecture"},
+		{"unknown format", "", []string{"run", "--format", "xml", "hello.c"}, 2, "unknown format"},
+		{"memory overflow", "", []string{"run", "--memory", "17592186044416", "hello.c"}, 2, "--memory must be"},
+		{"engine goes away", "engine goes away", []string{"run", "--on", "alpine", "hello.c"}, 3, "stopped responding"},
+		{"unknown engine", "", []string{"--engine", "lxc", "run", "hello.c"}, 2, "unknown engine"},
+		{"missing file", "", []string{"run", "none.c"}, 2, "no such file"},
+		{"engine down", "engine down", []string{"run", "hello.c"}, 3, "Cannot connect to the Docker daemon"},
+		{"list, engine down", "engine down", []string{"list"}, 3, "Cannot connect to the Docker daemon"},
+		{"clean, engine down", "engine down", []string{"clean"}, 3, "Cannot connect to the Docker daemon"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			setup(t, test.scenario, "hello.c")
+			status, stdout, stderr := distrolab(test.args...)
+			if status != test.want || !strings.Contains(stderr, test.message) {
+				t.Errorf("got status %d, want %d with %q\n%s%s", status, test.want, test.message, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestMissingEngine(t *testing.T) {
+	setup(t, "", "hello.c")
+	t.Setenv("PATH", t.TempDir())
+	status, _, stderr := distrolab("run", "hello.c")
+	if status != ExitEngine || !strings.Contains(stderr, "docker is not installed; podman is not installed") {
+		t.Errorf("got status %d: %s", status, stderr)
+	}
+}
+
+func TestOneFailureNamesTheDistribution(t *testing.T) {
+	setup(t, "compile error on alpine", "hello.c")
+	_, stdout, _ := distrolab("run", "--format", "json", "hello.c")
+	var got report.Report
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("%v in %s", err, stdout)
+	}
+	if got.Schema != report.Schema || got.Passed || len(got.Results) != 4 || got.Engine.Arch != "arm64" {
+		t.Errorf("got %+v", got)
+	}
+	for _, r := range got.Results {
+		want := report.Pass
+		if r.Distribution == "alpine" {
+			want = report.Fail
+			if r.Run != nil || !strings.Contains(r.Build.Stderr, "expected declaration") {
+				t.Errorf("got %+v", r)
+			}
+		}
+		if r.Status != want || r.Compiler != "gcc (Fake) 1.0" || r.Emulated {
+			t.Errorf("got %+v, want status %s", r, want)
+		}
+	}
+}
+
+func TestFailedImageBuildIsReported(t *testing.T) {
+	setup(t, "image build fails", "hello.c")
+	_, stdout, _ := distrolab("run", "--on", "alpine", "hello.c")
+	if !strings.Contains(stdout, "alpine: could not build the image: E: Unable to locate package gcc") {
+		t.Errorf("got:\n%s", stdout)
+	}
+}
+
+func TestNamesReachTheEngineUnchanged(t *testing.T) {
+	name := "a b;touch injected;$(id).c"
+	calls := setup(t, "", name)
+	if status, stdout, stderr := distrolab("run", "--on", "alpine", name, "--", "x y", ";"); status != 0 {
+		t.Fatalf("got status %d\n%s%s", status, stdout, stderr)
+	}
+	program := "/out/a b;touch injected;$(id)"
+	var commands [][]string
+	for _, c := range calls() {
+		if c[0] == "exec" {
+			commands = append(commands, c[6:])
+		}
+	}
+	for _, want := range [][]string{{"gcc", "-o", program, "./" + name}, {program, "x y", ";"}} {
+		if !slices.ContainsFunc(commands, func(c []string) bool { return slices.Equal(c, want) }) {
+			t.Errorf("%q was not run, got %q", want, commands)
+		}
+	}
+}
+
+func TestContainersAreIsolatedAndRemoved(t *testing.T) {
+	calls := setup(t, "", "hello.c")
+	if status, _, stderr := distrolab("run", "hello.c"); status != 0 {
+		t.Fatal(stderr)
+	}
+	var started, removed []string
+	for _, c := range calls() {
+		switch c[0] {
+		case "run":
+			started = append(started, c[slices.Index(c, "--name")+1])
+			line := strings.Join(c, " ")
+			for _, want := range []string{
+				"--rm", "--network none", "--memory 2147483648", "--pids-limit 512", "--platform linux/arm64",
+				"--cap-drop ALL", "--security-opt no-new-privileges", "target=/src,readonly", "--entrypoint sleep",
+			} {
+				if !strings.Contains(line, want) {
+					t.Errorf("missing %q in %s", want, line)
+				}
+			}
+			// Two minutes each for the copy, the version, the build, the run and
+			// the engine's own work.
+			if life := c[len(c)-1]; life != "600" {
+				t.Errorf("the container lives for %s seconds", life)
+			}
+		case "rm":
+			removed = append(removed, c[2:]...)
+		}
+	}
+	slices.Sort(started)
+	slices.Sort(removed)
+	if len(started) != 4 || !slices.Equal(started, removed) {
+		t.Errorf("started %q, removed %q", started, removed)
+	}
+}
+
+func TestEveryRunStartsItsOwnContainers(t *testing.T) {
+	calls := setup(t, "", "hello.c")
+	distrolab("run", "--on", "alpine", "hello.c")
+	distrolab("run", "--on", "alpine", "hello.c")
+	names := map[string]bool{}
+	for _, c := range calls() {
+		if c[0] == "run" {
+			names[c[slices.Index(c, "--name")+1]] = true
+		}
+	}
+	if len(names) != 2 {
+		t.Errorf("got the containers %v", names)
+	}
+}
+
+func TestTimeoutIsNotAnOrdinaryFailure(t *testing.T) {
+	calls := setup(t, "hang", "hello.c")
+	status, stdout, _ := distrolab("run", "--on", "alpine", "--timeout", "1s", "hello.c")
+	if status != ExitFail || !strings.Contains(stdout, "the program did not finish within 1s") {
+		t.Errorf("got status %d:\n%s", status, stdout)
+	}
+	if count(calls(), "rm") != 1 {
+		t.Error("the container was not removed")
+	}
+}
+
+func TestInterruptRemovesContainers(t *testing.T) {
+	calls := setup(t, "hang", "hello.c")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		// Wait until the program is running on both distributions.
+		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			if data, err := os.ReadFile(os.Getenv("FAKE_LOG")); err == nil && strings.Count(string(data), `"/out/hello"]`) == 2 {
+				break
+			}
+		}
+		cancel()
+	}()
+	var stdout, stderr bytes.Buffer
+	begin := time.Now()
+	status := Main(ctx, []string{"run", "--on", "alpine,fedora", "hello.c"}, &stdout, &stderr)
+	if status != ExitInterrupted || stdout.Len() > 0 {
+		t.Errorf("got status %d and output %q", status, stdout.String())
+	}
+	if elapsed := time.Since(begin); elapsed > 30*time.Second {
+		t.Errorf("stopping took %s", elapsed)
+	}
+	if got := count(calls(), "rm"); got != 2 {
+		t.Errorf("%d containers were removed, want 2", got)
+	}
+}
+
+func TestOtherArchitectureIsMarked(t *testing.T) {
+	setup(t, "", "hello.c")
+	_, stdout, _ := distrolab("run", "--on", "alpine", "--arch", "amd64", "hello.c")
+	if !strings.Contains(stdout, "amd64 (emulated)") {
+		t.Errorf("text: %s", stdout)
+	}
+	_, stdout, _ = distrolab("run", "--on", "alpine", "--arch", "amd64", "--format", "json", "hello.c")
+	if !strings.Contains(stdout, `"emulated": true`) {
+		t.Errorf("json: %s", stdout)
+	}
+}
+
+func TestOutputDirectoryIsNotOverwritten(t *testing.T) {
+	setup(t, "", "hello.c")
+	if err := os.MkdirAll("products/old", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	status, _, stderr := distrolab("run", "--output", "products", "hello.c")
+	if status != ExitUsage || !strings.Contains(stderr, "already has files") {
+		t.Errorf("got status %d: %s", status, stderr)
+	}
+}
+
+func TestListWithoutAnEngineStillPrints(t *testing.T) {
+	setup(t, "engine down")
+	status, stdout, _ := distrolab("list")
+	if status != ExitEngine || !strings.Contains(stdout, "ubuntu-24.04") || !strings.Contains(stdout, "unknown") {
+		t.Errorf("got status %d:\n%s", status, stdout)
+	}
+}
+
+func TestListJSON(t *testing.T) {
+	setup(t, "")
+	status, stdout, _ := distrolab("list", "--format", "json")
+	var got struct{ Distributions []listEntry }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || status != 0 {
+		t.Fatalf("status %d, %v in %s", status, err, stdout)
+	}
+	if len(got.Distributions) != 4 || len(got.Distributions[0].Ready) != 3 {
+		t.Errorf("got %+v", got)
+	}
+}
