@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "distrolab_version": "v0.0.0-20261223231959-811ca86e6310",
+  "engine": {
+    "name": "docker",
+    "version": "28.0.4",
+    "arch": "amd64"
+  },
+  "project": "/home/runner/work/distrolab/distrolab/vscode-extension/test/testdata",
+  "directory": ".",
+  "files": [
+    "./crash.c"
+  ],
+  "passed": false,
+  "results": [
+    {
+      "distribution": "ubuntu-24.04",
+      "title": "Ubuntu 24.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the program was ended by SIGABRT (exit status 134)",
+      "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/crash",
+          "./crash.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.097051366,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/crash"
+        ],
+        "exit_code": 134,
+        "signal": "SIGABRT",
+        "duration_seconds": 0.151719142,
+        "stdout": "",
+        "stderr": "about to stop\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "fedora",
+      "title": "Fedora 45",
+      "image": "docker.io/library/fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the program was ended by SIGABRT (exit status 134)",
+      "compiler": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/crash",
+          "./crash.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.105786364,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/crash"
+        ],
+        "exit_code": 134,
+        "signal": "SIGABRT",
+        "duration_seconds": 0.182567864,
+        "stdout": "",
+        "stderr": "about to stop\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "alpine",
+      "title": "Alpine 3.25",
+      "image": "docker.io/library/alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the program was ended by SIGABRT (exit status 134)",
+      "compiler": "gcc (Alpine 15.2.0) 15.2.0",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/crash",
+          "./crash.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.105989701,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/crash"
+        ],
+        "exit_code": 134,
+        "signal": "SIGABRT",
+        "duration_seconds": 0.158619325,
+        "stdout": "",
+        "stderr": "about to stop\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "arch",
+      "title": "Arch Linux",
+      "image": "docker.io/library/archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the program was ended by SIGABRT (exit status 134)",
+      "compiler": "gcc (GCC) 16.2.1 20260810",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/crash",
+          "./crash.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.108265935,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/crash"
+        ],
+        "exit_code": 134,
+        "signal": "SIGABRT",
+        "duration_seconds": 0.150076136,
+        "stdout": "",
+        "stderr": "about to stop\n",
+        "truncated": false
+      }
+    }
+  ]
+}

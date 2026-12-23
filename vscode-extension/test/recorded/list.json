@@ -1,0 +1,288 @@
+{
+  "distributions": [
+    {
+      "name": "ubuntu-24.04",
+      "title": "Ubuntu 24.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2029-05-31",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": [
+        "c",
+        "rust",
+        "go"
+      ]
+    },
+    {
+      "name": "ubuntu-26.04",
+      "title": "Ubuntu 26.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2031-05-29",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "debian-stable",
+      "title": "Debian stable (13, trixie)",
+      "image": "docker.io/library/debian@sha256:ff3b1776d1a6a29b419a61ce259cbdfbaf39bf72f4341127efe214cf96d16dbf",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2028-08-09",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "fedora",
+      "title": "Fedora 45",
+      "image": "docker.io/library/fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2027-12-08",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": [
+        "c",
+        "rust",
+        "go"
+      ]
+    },
+    {
+      "name": "alpine",
+      "title": "Alpine 3.25",
+      "image": "docker.io/library/alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2028-11-01",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": [
+        "c",
+        "rust",
+        "go"
+      ]
+    },
+    {
+      "name": "opensuse-leap",
+      "title": "openSUSE Leap 16.1",
+      "image": "docker.io/opensuse/leap@sha256:d954357b01b3e6addb5d313478e21439b7b0900b2de402103d95a80ac4b5b771",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2028-11-30",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "rocky",
+      "title": "Rocky Linux 10",
+      "image": "docker.io/rockylinux/rockylinux@sha256:d24beedc58f79b9e0e9289fedaa4fcbcbe692b1438883a86f177fd7c51053ca8",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": true,
+      "end_of_life": "2035-05-31",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "arch",
+      "title": "Arch Linux",
+      "image": "docker.io/library/archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334",
+      "architectures": [
+        "amd64"
+      ],
+      "default": true,
+      "end_of_life": "",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": [
+        "c",
+        "rust",
+        "go"
+      ]
+    },
+    {
+      "name": "ubuntu-22.04",
+      "title": "Ubuntu 22.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "2027-06-01",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "opensuse-tumbleweed",
+      "title": "openSUSE Tumbleweed",
+      "image": "docker.io/opensuse/tumbleweed@sha256:9cdb4eee08cefedac105795d49f7f274fe75cb93b67fa95652571640469ed283",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "almalinux",
+      "title": "AlmaLinux 10",
+      "image": "docker.io/library/almalinux@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "2035-05-31",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "oraclelinux",
+      "title": "Oracle Linux 10",
+      "image": "docker.io/library/oraclelinux@sha256:14b1e29a37e22cbe49733010249b6c25c808e1be4a434619c516a4ad97ecd23f",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "2035-06-30",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "amazonlinux",
+      "title": "Amazon Linux 2023",
+      "image": "docker.io/library/amazonlinux@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "2029-06-30",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "kali",
+      "title": "Kali Linux",
+      "image": "docker.io/kalilinux/kali-rolling@sha256:cfd1eff8ffa42665ba7f0d3aa34669f9d9e76cecddc8b01ab0c1117c8f6c6a30",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "",
+      "expired": false,
+      "toolchains": [
+        "c",
+        "rust",
+        "go"
+      ],
+      "ready": []
+    },
+    {
+      "name": "gentoo",
+      "title": "Gentoo Linux",
+      "image": "docker.io/gentoo/stage3@sha256:930b63ce3fac2e635f2ca26487b96412555f8a04f3b84c587133220b860de3d6",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "default": false,
+      "end_of_life": "",
+      "expired": false,
+      "toolchains": [
+        "c"
+      ],
+      "ready": []
+    }
+  ],
+  "schema": 1
+}
