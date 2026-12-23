@@ -74,7 +74,7 @@ func (r *Report) DiffText(w io.Writer, all bool) error {
 		b.WriteString("\n")
 	}
 	if links := r.links(); len(links) > 0 {
-		b.WriteString("\nWhat the distributions say about their compiler's defaults:\n")
+		b.WriteString("\nThe distributions on compiler options:\n")
 		for _, l := range links {
 			fmt.Fprintf(&b, "  %s: %s\n", l[0], l[1])
 		}
@@ -128,7 +128,7 @@ func (r *Report) DiffMarkdown(w io.Writer, all bool) error {
 		}
 	}
 	if links := r.links(); len(links) > 0 {
-		b.WriteString("\nWhat the distributions say about their compiler's defaults: ")
+		b.WriteString("\nThe distributions on compiler options: ")
 		for i, l := range links {
 			if i > 0 {
 				b.WriteString(", ")

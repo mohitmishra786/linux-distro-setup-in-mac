@@ -77,7 +77,7 @@ binding            immediate                   ubuntu-24.04, alpine
                    lazy                        debian-stable, fedora
 ```
 
-Under the table is one line of explanation for each difference, and links to what the distributions say about their compilers. `--all` prints the equal properties too. Differences do not change the exit status unless you give `--fail-on-difference`.
+Under the table is one line of explanation for each difference, and links to the distributions' own pages about compiler options. `--all` prints the equal properties too. Differences do not change the exit status unless you give `--fail-on-difference`.
 
 ### Where a program starts
 
