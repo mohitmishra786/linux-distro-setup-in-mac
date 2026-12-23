@@ -130,7 +130,7 @@ type listEntry struct {
 	Image         string   `json:"image"`
 	Architectures []string `json:"architectures"`
 	Default       bool     `json:"default"`
-	EndOfLife     string   `json:"end_of_life"`
+	EndOfLife     string   `json:"end_of_life"` // empty for a rolling release
 	Expired       bool     `json:"expired"`
 	Toolchains    []string `json:"toolchains"`
 	Ready         []string `json:"ready"` // toolchains whose image is built for the native architecture
@@ -160,11 +160,14 @@ func newList() *cobra.Command {
 			for _, d := range list.Distributions {
 				entry := listEntry{
 					Name: d.Name, Title: d.Title, Image: d.Reference(), Architectures: d.Architectures,
-					Default: d.Default, EndOfLife: d.EndOfLife.Format(time.DateOnly),
+					Default: d.Default,
 					Expired: d.Expired(time.Now()), Toolchains: []string{}, Ready: []string{},
 				}
+				if !d.Rolling {
+					entry.EndOfLife = d.EndOfLife.Format(time.DateOnly)
+				}
 				for _, toolchain := range []string{"c", "rust", "go"} {
-					if len(d.Toolchains[toolchain]) == 0 {
+					if !d.Provides(toolchain) {
 						continue
 					}
 					entry.Toolchains = append(entry.Toolchains, toolchain)
@@ -206,6 +209,9 @@ func printList(w io.Writer, format string, entries []listEntry, engineWorks bool
 		}
 		if e.Expired {
 			until += " (ended)"
+		}
+		if until == "" {
+			until = "rolling"
 		}
 		if !engineWorks {
 			ready = "unknown"

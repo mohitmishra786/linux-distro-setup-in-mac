@@ -137,7 +137,7 @@ func (j *job) prepare(ctx context.Context, r *report.Result, toolchain, source, 
 	if ctx.Err() != nil {
 		return fail(report.Error, "interrupted")
 	}
-	if toolchain != catalog.NoToolchain && len(j.dist.Toolchains[toolchain]) == 0 {
+	if !j.dist.Provides(toolchain) {
 		return fail(report.Unavailable, "no %s toolchain for this distribution", toolchain)
 	}
 	if !j.dist.Supports(j.Arch) {
