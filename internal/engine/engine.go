@@ -251,15 +251,24 @@ func (e *Engine) Exec(ctx context.Context, container, user, dir string, stdout, 
 	return e.command(ctx, stdout, stderr, args...)
 }
 
-// Running reports whether the container is still up.
-func (e *Engine) Running(ctx context.Context, container string) bool {
+// Running reports whether the container is still up. A container that does not
+// exist is not running. The error means that the engine gave no answer.
+func (e *Engine) Running(ctx context.Context, container string) (bool, error) {
 	state, err := e.output(ctx, "inspect", "--type", "container", "--format", "{{.State.Running}}", container)
-	return err == nil && state == "true"
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "no such") {
+		return false, nil
+	}
+	return state == "true", err
 }
 
 // CopyOut copies the contents of a container directory into a host directory.
 func (e *Engine) CopyOut(ctx context.Context, container, from, to string) error {
-	_, err := e.output(ctx, "cp", container+":"+from+"/.", to)
+	// The engine reads a relative path with a colon as container:path.
+	to, err := filepath.Abs(to)
+	if err != nil {
+		return err
+	}
+	_, err = e.output(ctx, "cp", container+":"+from+"/.", to)
 	return err
 }
 

@@ -57,6 +57,15 @@ func TestTextGroupsEqualOutput(t *testing.T) {
 	}
 }
 
+func TestTextSaysWhenOutputWasDropped(t *testing.T) {
+	got := text(t, false,
+		Result{Distribution: "debian", Status: Pass, Run: &Step{Stdout: "x\n"}},
+		Result{Distribution: "fedora", Status: Pass, Run: &Step{Stdout: "x\n", Truncated: true}})
+	if !strings.Contains(got, "Output on debian:\n    x\n\n") || !strings.Contains(got, "Output on fedora:\n    x\n"+dropped) {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
 func TestTextMarksEmulation(t *testing.T) {
 	got := text(t, false, Result{Distribution: "arch", Arch: "amd64", Emulated: true, Status: Pass})
 	if !strings.Contains(got, "amd64 (emulated)") {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strings"
 )
@@ -120,13 +121,7 @@ func Command(projectDir, language string, command []string) (*Target, error) {
 		t.Dir = filepath.ToSlash(dir)
 	}
 	if language == "" {
-		language = "c"
-		for _, probe := range []struct{ file, language string }{{"Cargo.toml", "rust"}, {"go.mod", "go"}} {
-			if exists(filepath.Join(root, probe.file)) || exists(filepath.Join(root, t.Dir, probe.file)) {
-				language = probe.language
-				break
-			}
-		}
+		language = languageOfProject(root, filepath.Join(root, filepath.FromSlash(t.Dir)))
 	}
 	for _, l := range languages {
 		if l.Name == language {
@@ -135,6 +130,22 @@ func Command(projectDir, language string, command []string) (*Target, error) {
 		}
 	}
 	return nil, fmt.Errorf("unknown language %q (known: c, c++, rust, go)", language)
+}
+
+// languageOfProject looks for a manifest in dir and then in each parent up to
+// root. The nearest one decides.
+func languageOfProject(root, dir string) string {
+	for {
+		switch {
+		case exists(filepath.Join(dir, "Cargo.toml")):
+			return "rust"
+		case exists(filepath.Join(dir, "go.mod")):
+			return "go"
+		case dir == root || dir == filepath.Dir(dir):
+			return "c"
+		}
+		dir = filepath.Dir(dir)
+	}
 }
 
 func languageOf(file string) (Language, error) {
@@ -204,7 +215,10 @@ func findRoot(named, start string) (string, error) {
 			break
 		}
 	}
-	home, _ := os.UserHomeDir()
+	home, err := homeDir()
+	if err != nil {
+		return "", fmt.Errorf("cannot tell whether %s is your home directory, name the project with --project: %w", root, err)
+	}
 	if resolved, err := filepath.EvalSymlinks(home); err == nil {
 		home = resolved
 	}
@@ -212,6 +226,18 @@ func findRoot(named, start string) (string, error) {
 		return "", fmt.Errorf("the whole of %s would be copied into every container. Move the program into its own directory, or name one with --project", root)
 	}
 	return root, nil
+}
+
+// homeDir also works when HOME is not set.
+func homeDir() (string, error) {
+	if home, err := os.UserHomeDir(); err == nil {
+		return home, nil
+	}
+	u, err := user.Current()
+	if err != nil {
+		return "", err
+	}
+	return u.HomeDir, nil
 }
 
 // within returns path relative to root when it is inside root.

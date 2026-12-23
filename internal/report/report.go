@@ -154,13 +154,17 @@ func (r *Report) Text(w io.Writer, verbose bool) error {
 // writeOutputs prints what the program wrote, once for all distributions on
 // which it wrote the same.
 func (r *Report) writeOutputs(b *strings.Builder) {
-	var order []string
-	groups := map[string][]string{}
+	type output struct {
+		text      string
+		truncated bool
+	}
+	var order []output
+	groups := map[output][]string{}
 	for _, res := range r.Results {
 		if res.Status != Pass || res.Run == nil {
 			continue
 		}
-		out := res.Run.Stdout + res.Run.Stderr
+		out := output{res.Run.Stdout + res.Run.Stderr, res.Run.Truncated}
 		if groups[out] == nil {
 			order = append(order, out)
 		}
@@ -168,11 +172,14 @@ func (r *Report) writeOutputs(b *strings.Builder) {
 	}
 	for _, out := range order {
 		names := strings.Join(groups[out], ", ")
-		if out == "" {
+		if out.text == "" {
 			fmt.Fprintf(b, "\nNo output on %s\n", names)
 			continue
 		}
-		fmt.Fprintf(b, "\nOutput on %s:\n%s", names, indent(out, 0))
+		fmt.Fprintf(b, "\nOutput on %s:\n%s", names, indent(out.text, 0))
+		if out.truncated {
+			b.WriteString(dropped)
+		}
 	}
 }
 
@@ -188,6 +195,9 @@ func (r Result) elapsed() string {
 	}
 	return time.Duration(total * float64(time.Second)).Round(10 * time.Millisecond).String()
 }
+
+// dropped follows output that was cut at the size limit.
+const dropped = "    (more output was dropped)\n"
 
 // tail is how many lines of a failed step are shown without --verbose.
 const tail = 20
@@ -205,7 +215,7 @@ func writeStep(b *strings.Builder, name string, s *Step, verbose bool) {
 		b.WriteString(indent(out, limit))
 	}
 	if s.Truncated {
-		b.WriteString("    (more output was dropped)\n")
+		b.WriteString(dropped)
 	}
 }
 

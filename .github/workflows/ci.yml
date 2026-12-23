@@ -46,7 +46,7 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
       - name: Formatting
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+        run: test -z "$(gofmt -d . | tee /dev/stderr)"
       - name: go.mod is tidy
         run: go mod tidy -diff
       - run: go vet ./...

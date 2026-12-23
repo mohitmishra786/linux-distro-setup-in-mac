@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/catalog"
@@ -63,13 +65,14 @@ func Run(ctx context.Context, e *engine.Engine, dists []catalog.Distribution, ta
 		o.Jobs = Jobs(e.CPUs, e.Memory, o.Memory)
 	}
 	results := make([]report.Result, len(dists))
+	var unsure atomic.Bool // a container may still be there
 	slots := make(chan struct{}, o.Jobs)
 	var wg sync.WaitGroup
 	for i, d := range dists {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			j := job{engine: e, dist: d, target: target, Options: o, runID: hex.EncodeToString(id)}
+			j := job{engine: e, dist: d, target: target, Options: o, runID: hex.EncodeToString(id), unsure: &unsure}
 			results[i] = j.run(ctx)
 			if ctx.Err() == nil {
 				o.Log("%s: %s", d.Name, results[i].Status)
@@ -80,14 +83,12 @@ func Run(ctx context.Context, e *engine.Engine, dists []catalog.Distribution, ta
 	if ctx.Err() != nil {
 		return results, ctx.Err()
 	}
-	for _, r := range results {
-		if r.Status == report.Error {
-			// One distribution can fail for its own reasons. Tell that apart
-			// from an engine that has gone away.
-			if err := e.Ping(ctx); err != nil {
-				return results, &engine.UnavailableError{Reason: fmt.Sprintf("%s stopped responding: %v", e.Name, err)}
-			}
-			break
+	failed := func(r report.Result) bool { return r.Status == report.Error }
+	if unsure.Load() || slices.ContainsFunc(results, failed) {
+		// One distribution can fail for its own reasons. Tell that apart from
+		// an engine that has gone away.
+		if err := e.Ping(ctx); err != nil {
+			return results, &engine.UnavailableError{Reason: fmt.Sprintf("%s stopped responding: %v", e.Name, err)}
 		}
 	}
 	return results, nil
@@ -100,6 +101,7 @@ type job struct {
 	target    *project.Target
 	runID     string
 	container string
+	unsure    *atomic.Bool
 }
 
 func (j *job) run(ctx context.Context) report.Result {
@@ -199,7 +201,12 @@ func (j *job) start(ctx context.Context, image string) (stop func(), err error) 
 	stop = func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTime)
 		defer cancel()
-		if err := j.engine.Remove(ctx, j.container); err != nil && j.engine.Running(ctx, j.container) {
+		err := j.engine.Remove(ctx, j.container)
+		if err == nil {
+			return
+		}
+		if running, inspectErr := j.engine.Running(ctx, j.container); running || inspectErr != nil {
+			j.unsure.Store(true)
 			j.Log("%s: could not remove container %s: %v", j.dist.Name, j.container, err)
 		}
 	}
@@ -278,8 +285,11 @@ func (j *job) judge(ctx context.Context, what string, s *report.Step, err error)
 		return report.Error, err.Error()
 	case s.ExitCode == 0:
 		return report.Pass, ""
-	case !j.engine.Running(ctx, j.container):
+	}
+	if running, err := j.engine.Running(ctx, j.container); !running || err != nil {
 		return report.Error, "the container stopped unexpectedly"
+	}
+	switch {
 	case s.Signal == "SIGKILL" && j.outOfMemory(ctx):
 		return report.Fail, fmt.Sprintf("%s used more than the memory limit of %d MiB", what, j.Memory>>20)
 	case s.Signal != "":

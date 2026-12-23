@@ -13,7 +13,7 @@ go build ./cmd/distrolab
 ```
 
 ```text
-$ distrolab run testdata/libc/libc.c
+$ ./distrolab run testdata/libc/libc.c
 DISTRIBUTION   ARCH   RESULT  TIME   COMPILER
 ubuntu-24.04   arm64  pass    2.19s  gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
 debian-stable  arm64  pass    1.96s  gcc (Debian 14.2.0-19) 14.2.0
@@ -26,6 +26,8 @@ Output on ubuntu-24.04, debian-stable, fedora:
 Output on alpine:
     not glibc
 ```
+
+The rest of this page writes `distrolab` for the program, wherever you put it.
 
 | Command | What it does |
 |---|---|

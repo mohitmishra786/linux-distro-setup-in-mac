@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -266,8 +267,8 @@ func (f *runFlags) check() error {
 		return errors.New("--jobs cannot be negative")
 	case f.timeout < time.Second:
 		return errors.New("--timeout must be at least 1s")
-	case f.memory < 64:
-		return errors.New("--memory must be at least 64")
+	case f.memory < 64 || f.memory > math.MaxInt64>>20:
+		return errors.New("--memory must be at least 64, in MiB")
 	case f.pids < 16:
 		return errors.New("--pids must be at least 16")
 	}

@@ -281,9 +281,11 @@ func TestEndlessOutputIsCut(t *testing.T) {
 
 func TestBuildProducts(t *testing.T) {
 	t.Parallel()
-	out := filepath.Join(t.TempDir(), "products")
-	for _, r := range results(t, filepath.Join(testdata, "languages"), 0, "--output", out, "hello.c") {
-		file := filepath.Join(out, r.Distribution+"-"+r.Arch, "hello")
+	// Docker takes a relative path with a colon for container:path.
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "hello.c"), "int main(void) { return 0; }\n")
+	for _, r := range results(t, dir, 0, "--output", "./run-12:30", "hello.c") {
+		file := filepath.Join(dir, "run-12:30", r.Distribution+"-"+r.Arch, "hello")
 		data, err := os.ReadFile(file)
 		if err != nil || !bytes.HasPrefix(data, []byte("\x7fELF")) {
 			t.Errorf("%s: %s is not an ELF file: %v", r.Distribution, file, err)

@@ -52,6 +52,13 @@ can_run_amd64() {
     docker run --rm --platform linux/amd64 ubuntu:22.04 true >/dev/null 2>&1
 }
 
+# The old scripts use fixed container names and would run in somebody's existing
+# environment instead of this one.
+if [ -n "$(docker ps --all --quiet --filter name=linux-book-)" ]; then
+    echo "linux-book- containers already exist. Remove them before running this." >&2
+    exit 2
+fi
+
 fault_1() {
     # A stand-in engine that answers "ps" and fails everything else, so that
     # every one of the 15 distributions fails.
@@ -83,10 +90,13 @@ fault_3() {
     printf '#include <iostream>\nint main() { std::cout << "hi"; }\n' >"$V1/code/a.cpp"
     printf 'fn main() { println!("hi"); }\n' >"$V1/code/a.rs"
     printf 'package main\n\nfunc main() { println("hi") }\n' >"$V1/code/a.go"
-    local ext out missed=0 evidence=""
+    # Only a message from gcc about the language counts as evidence.
+    local ext out line missed=0 evidence=""
     for ext in cpp rs go; do
         out="$(cd "$V1" && ./scripts/compile-and-run.sh ubuntu "code/a.$ext" "a-$ext" 2>&1)" && missed=1
-        evidence="$evidence [.$ext] $(printf '%s\n' "$out" | grep -m1 -E 'undefined reference|not recognized|error' | cut -c1-110)"
+        line="$(printf '%s\n' "$out" | grep -m1 -E "undefined reference to .std::|file format not recognized|cannot execute 'go1'" | cut -c1-110)"
+        [ -n "$line" ] || missed=1
+        evidence="$evidence [.$ext] $line"
     done
     result 3 "$missed" "valid programs rejected by gcc:$evidence"
 }
@@ -143,7 +153,8 @@ fault_12() {
     local image out
     image="$(grep -o 'centos:7' "$V1/docker-compose.yml")"
     out="$(docker run --rm --platform linux/amd64 centos:7 yum -q makecache 2>&1)"
-    [ $? -ne 0 ] && [ -n "$image" ]
+    # The message shows that yum itself ran and found no repository.
+    [ -n "$image" ] && printf '%s' "$out" | grep -q 'Could not retrieve mirrorlist'
     result 12 $? "$image reached end of life on 2024-06-30, yum makecache: $(printf '%s\n' "$out" | grep -m1 -iE 'could not|cannot|error' | cut -c1-140)"
 }
 
@@ -174,7 +185,7 @@ extension_faults() {
         touch "$WORK/missed"
         return
     }
-    node --no-deprecation "$HERE/extension-faults.js" "$ext" "$WORK" || touch "$WORK/missed"
+    node --no-deprecation "$HERE/extension-faults.js" "$ext" "$WORK" "$wanted" || touch "$WORK/missed"
 }
 
 wanted=" ${*:-1 2 3 4 5 6 7 8 9 10 11 12 13} "

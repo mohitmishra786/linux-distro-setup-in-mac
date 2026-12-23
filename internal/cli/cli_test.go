@@ -36,6 +36,14 @@ func fakeEngine(args []string) int {
 	fmt.Fprintf(log, "%s\n", line)
 	log.Close()
 
+	if scenario == "engine goes away" {
+		// It is gone from the moment the container has to be removed.
+		if data, _ := os.ReadFile(os.Getenv("FAKE_LOG")); strings.Contains(string(data), `["rm"`) {
+			fmt.Fprintln(os.Stderr, "Cannot connect to the Docker daemon")
+			return 1
+		}
+	}
+
 	switch args[0] {
 	case "info":
 		if scenario == "engine down" {
@@ -149,6 +157,8 @@ func TestExitStatus(t *testing.T) {
 		{"unknown distribution", "", []string{"run", "--on", "centos", "hello.c"}, 2, "unknown distribution"},
 		{"unknown architecture", "", []string{"run", "--arch", "sparc", "hello.c"}, 2, "unknown architecture"},
 		{"unknown format", "", []string{"run", "--format", "xml", "hello.c"}, 2, "unknown format"},
+		{"memory overflow", "", []string{"run", "--memory", "17592186044416", "hello.c"}, 2, "--memory must be"},
+		{"engine goes away", "engine goes away", []string{"run", "--on", "alpine", "hello.c"}, 3, "stopped responding"},
 		{"unknown engine", "", []string{"--engine", "lxc", "run", "hello.c"}, 2, "unknown engine"},
 		{"missing file", "", []string{"run", "none.c"}, 2, "no such file"},
 		{"engine down", "engine down", []string{"run", "hello.c"}, 3, "Cannot connect to the Docker daemon"},

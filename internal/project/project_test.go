@@ -114,6 +114,10 @@ func TestCommandToolchain(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", file, got.Language.Toolchain, want)
 		}
 	}
+	tree(t, "module/cmd/app", ".git/HEAD", "Cargo.toml", "module/go.mod", "module/cmd/app/main.go")
+	if got, err := Command("", "", []string{"go", "test"}); err != nil || got.Language.Toolchain != "go" || got.Dir != "module/cmd/app" {
+		t.Errorf("the nearest manifest should decide, got %+v, %v", got, err)
+	}
 	if _, err := Command("", "cobol", []string{"make"}); err == nil {
 		t.Error("an unknown language was accepted")
 	}
