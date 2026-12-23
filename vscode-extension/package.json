@@ -1,142 +1,234 @@
 {
   "name": "distrolab",
   "displayName": "DistroLab",
-  "description": "Test your code across 16 Linux distributions using Docker. Supports C, C++, Rust, Go, and more.",
-  "version": "1.0.7",
+  "description": "Build and run a program on several Linux distributions, and see where it fails and what differs. Needs Docker or Podman.",
+  "version": "2.0.0",
   "publisher": "mohitmishra",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mohitmishra786/distrolab.git"
+    "url": "https://github.com/mohitmishra786/distrolab.git",
+    "directory": "vscode-extension"
   },
+  "bugs": {
+    "url": "https://github.com/mohitmishra786/distrolab/issues"
+  },
+  "homepage": "https://github.com/mohitmishra786/distrolab#readme",
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.100.0"
   },
   "categories": [
-    "Other",
-    "Testing"
+    "Testing",
+    "Other"
   ],
   "keywords": [
     "linux",
-    "distro",
+    "distribution",
     "docker",
-    "testing",
-    "cross-platform",
-    "c",
-    "c++",
-    "rust",
-    "go",
-    "compilation"
+    "podman",
+    "portability",
+    "glibc",
+    "musl"
   ],
   "icon": "distrolab.png",
-  "activationEvents": [
-    "onLanguage:c",
-    "onLanguage:cpp",
-    "onLanguage:rust",
-    "onLanguage:go"
-  ],
-  "main": "./out/extension.js",
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "DistroLab builds and runs the code in the workspace."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "DistroLab needs the files on disk."
+    }
+  },
+  "activationEvents": [],
   "contributes": {
     "commands": [
       {
-        "command": "distrolab.compileRun",
-        "title": "DistroLab: Compile & Run Current File"
+        "command": "distrolab.run",
+        "category": "DistroLab",
+        "title": "Run File on Linux Distributions"
       },
       {
-        "command": "distrolab.compileRunDistro",
-        "title": "DistroLab: Compile & Run in Distribution..."
+        "command": "distrolab.runOn",
+        "category": "DistroLab",
+        "title": "Run File on Chosen Distributions..."
       },
       {
-        "command": "distrolab.testAll",
-        "title": "DistroLab: Test in All Distributions"
+        "command": "distrolab.diff",
+        "category": "DistroLab",
+        "title": "Compare File across Linux Distributions"
       },
       {
-        "command": "distrolab.setup",
-        "title": "DistroLab: Setup All Distributions"
+        "command": "distrolab.runProject",
+        "category": "DistroLab",
+        "title": "Run Project (distrolab.toml)"
       },
       {
-        "command": "distrolab.selectDistro",
-        "title": "DistroLab: Select Default Distribution"
+        "command": "distrolab.diffProject",
+        "category": "DistroLab",
+        "title": "Compare Project (distrolab.toml)"
       },
       {
-        "command": "distrolab.startContainers",
-        "title": "DistroLab: Start Docker Containers"
+        "command": "distrolab.compareOutputs",
+        "category": "DistroLab",
+        "title": "Compare Two Outputs..."
       },
       {
-        "command": "distrolab.stopContainers",
-        "title": "DistroLab: Stop Docker Containers"
+        "command": "distrolab.doctor",
+        "category": "DistroLab",
+        "title": "Check Setup"
+      },
+      {
+        "command": "distrolab.download",
+        "category": "DistroLab",
+        "title": "Download the distrolab Command"
+      },
+      {
+        "command": "_distrolab.compareWith#sideBar",
+        "category": "DistroLab",
+        "title": "Compare Output with...",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "_distrolab.clear#sideBar",
+        "category": "DistroLab",
+        "title": "Clear Results",
+        "icon": "$(clear-all)"
       }
     ],
     "menus": {
-      "explorer/context": [
+      "commandPalette": [
         {
-          "command": "distrolab.compileRun",
-          "when": "resourceExtname == '.c' || resourceExtname == '.cpp' || resourceExtname == '.rs' || resourceExtname == '.go'",
-          "group": "distrolab"
+          "command": "distrolab.run",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/"
         },
         {
-          "command": "distrolab.testAll",
-          "when": "resourceExtname == '.c' || resourceExtname == '.cpp' || resourceExtname == '.rs' || resourceExtname == '.go'",
-          "group": "distrolab"
+          "command": "distrolab.runOn",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/"
+        },
+        {
+          "command": "distrolab.diff",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/"
+        },
+        {
+          "command": "distrolab.compareOutputs",
+          "when": "distrolab.hasResults"
+        },
+        {
+          "command": "_distrolab.compareWith#sideBar",
+          "when": "false"
+        },
+        {
+          "command": "_distrolab.clear#sideBar",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "distrolab.run",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/",
+          "group": "distrolab@1"
+        },
+        {
+          "command": "distrolab.diff",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/",
+          "group": "distrolab@2"
+        },
+        {
+          "command": "distrolab.runProject",
+          "when": "resourceFilename == distrolab.toml",
+          "group": "distrolab@1"
+        },
+        {
+          "command": "distrolab.diffProject",
+          "when": "resourceFilename == distrolab.toml",
+          "group": "distrolab@2"
         }
       ],
       "editor/context": [
         {
-          "command": "distrolab.compileRun",
-          "when": "resourceExtname == '.c' || resourceExtname == '.cpp' || resourceExtname == '.rs' || resourceExtname == '.go'",
-          "group": "distrolab"
+          "command": "distrolab.run",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/",
+          "group": "distrolab@1"
         },
         {
-          "command": "distrolab.testAll",
-          "when": "resourceExtname == '.c' || resourceExtname == '.cpp' || resourceExtname == '.rs' || resourceExtname == '.go'",
-          "group": "distrolab"
+          "command": "distrolab.diff",
+          "when": "resourceExtname =~ /^\\.(c|cc|cpp|cxx|rs|go)$/",
+          "group": "distrolab@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "_distrolab.clear#sideBar",
+          "when": "view == distrolab.results",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "_distrolab.compareWith#sideBar",
+          "when": "view == distrolab.results && viewItem == distribution",
+          "group": "inline@1"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "distrolab",
+          "title": "DistroLab",
+          "icon": "images/view.svg"
+        }
+      ]
+    },
+    "views": {
+      "distrolab": [
+        {
+          "id": "distrolab.results",
+          "name": "Results",
+          "when": "distrolab.hasResults"
         }
       ]
     },
     "configuration": {
       "title": "DistroLab",
       "properties": {
-        "distrolab.defaultDistro": {
+        "distrolab.path": {
           "type": "string",
-          "default": "ubuntu",
-          "enum": [
-            "ubuntu",
-            "ubuntu-latest",
-            "debian",
-            "fedora",
-            "alpine",
-            "archlinux",
-            "centos",
-            "opensuse-leap",
-            "opensuse-tumbleweed",
-            "rocky-linux",
-            "almalinux",
-            "oraclelinux",
-            "amazonlinux",
-            "gentoo",
-            "kali-linux"
-          ],
-          "description": "Default Linux distribution to use for compilation"
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "The `distrolab` command to use. When empty, it is looked for on the `PATH`, then among the extension's own downloads."
         },
-        "distrolab.autoSetup": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatically setup distributions if build tools are missing"
+        "distrolab.distributions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Distributions to use, by their name in `distrolab list`. When empty, `distrolab.toml` or the command's default set decides."
         }
       }
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "package": "vsce package",
-    "publish": "vsce publish"
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "check": "tsc --noEmit",
+    "build": "node esbuild.mjs",
+    "pretest": "tsc --noEmit && node esbuild.mjs --tests && go build -o test/fake/ ./test/fake",
+    "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "@types/vscode": "^1.80.0",
-    "@vscode/vsce": "^2.32.0",
-    "typescript": "^5.0.0"
+    "@types/mocha": "10.0.10",
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.100.0",
+    "@vscode/test-cli": "0.0.16",
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
   }
 }
