@@ -147,7 +147,9 @@ func TestLanguages(t *testing.T) {
 			has, status := provides(t, want.toolchain)
 			// Without --project the Go file belongs to this repository's own
 			// module, which asks for a newer Go than some distributions have.
-			for _, r := range results(t, filepath.Join(testdata, "languages"), status, "--project", ".", file) {
+			// Go compiles its standard library first, which takes minutes in the
+			// virtual machine of a hosted Mac.
+			for _, r := range results(t, filepath.Join(testdata, "languages"), status, "--project", ".", "--timeout", "5m", file) {
 				if !has[r.Distribution] {
 					if r.Status != report.Unavailable {
 						t.Errorf("%s: got %s, want it to be not available", r.Distribution, r.Status)

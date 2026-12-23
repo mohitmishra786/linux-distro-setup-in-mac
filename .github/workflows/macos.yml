@@ -19,7 +19,7 @@ jobs:
   colima:
     name: Docker in Colima (macos-15-intel)
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DISTROLAB_TEST_ON: alpine
       DISTROLAB_ENGINE: docker
@@ -61,7 +61,13 @@ jobs:
       - run: go build -o /tmp/distrolab ./cmd/distrolab
       - run: /tmp/distrolab doctor
       - run: /tmp/distrolab run --on alpine testdata/libc/libc.c
+      - name: Build the other images first
+        run: |
+          cd testdata/languages
+          for file in hello.go hello.rs; do
+            /tmp/distrolab run --on alpine --project . --timeout 5m "$file"
+          done
       - name: Integration tests
         # Colima shares only the home directory with its virtual machine.
-        run: TMPDIR="$HOME/distrolab-tmp" go test -tags integration -skip TestDefaultSet -v -timeout 15m ./integration
+        run: TMPDIR="$HOME/distrolab-tmp" go test -tags integration -skip TestDefaultSet -v -parallel 2 -timeout 15m ./integration
       - run: /tmp/distrolab clean
