@@ -16,10 +16,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/catalog"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/engine"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/project"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
+	"github.com/mohitmishra786/distrolab/internal/catalog"
+	"github.com/mohitmishra786/distrolab/internal/engine"
+	"github.com/mohitmishra786/distrolab/internal/project"
+	"github.com/mohitmishra786/distrolab/internal/report"
 )
 
 // Options are the choices that apply to every distribution in a run.

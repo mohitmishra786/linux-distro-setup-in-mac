@@ -17,11 +17,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/catalog"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/engine"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/project"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/runner"
+	"github.com/mohitmishra786/distrolab/internal/catalog"
+	"github.com/mohitmishra786/distrolab/internal/engine"
+	"github.com/mohitmishra786/distrolab/internal/project"
+	"github.com/mohitmishra786/distrolab/internal/report"
+	"github.com/mohitmishra786/distrolab/internal/runner"
 )
 
 // Exit statuses. Scripts and the VS Code extension depend on them.
@@ -90,7 +90,8 @@ own container, and reports where it fails.
 
 Exit status:
   0    every distribution that was tested passed
-  1    at least one failed, or none could be tested
+  1    at least one failed, or none could be tested. With --strict, also when
+       one is not available
   2    the command line is wrong
   3    Docker or Podman is missing or does not respond
   130  interrupted, the containers were removed`,
@@ -135,6 +136,7 @@ type runFlags struct {
 	network      bool
 	format       string
 	verbose      bool
+	strict       bool
 	project      string
 	output       string
 	lang         string
@@ -169,6 +171,7 @@ run as an unprivileged user without network access.`,
 	fl.BoolVar(&f.network, "network", false, "allow network access")
 	fl.StringVar(&f.format, "format", "text", "text or json")
 	fl.BoolVarP(&f.verbose, "verbose", "v", false, "show commands and the full output of every step")
+	fl.BoolVar(&f.strict, "strict", false, "fail when a distribution is not available, such as for lack of the toolchain")
 	fl.StringVar(&f.project, "project", "", "directory to copy into the containers")
 	fl.StringVar(&f.output, "output", "", "new directory for build products (what a command writes to /out)")
 	fl.StringVar(&f.lang, "lang", "", "toolchain for a command: c, c++, rust or go (default: from Cargo.toml or go.mod, else c)")
@@ -221,7 +224,7 @@ func run(cmd *cobra.Command, args []string, f *runFlags) error {
 		Project: target.Root,
 		Files:   target.Files,
 		Command: target.Command,
-		Passed:  report.AllPassed(results),
+		Passed:  report.AllPassed(results, f.strict),
 		Results: results,
 	}
 	if f.format == "json" {

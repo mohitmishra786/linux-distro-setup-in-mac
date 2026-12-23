@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
+	"github.com/mohitmishra786/distrolab/internal/report"
 )
 
 // These tests replace the container engine with this test program under the name

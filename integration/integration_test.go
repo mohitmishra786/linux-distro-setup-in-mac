@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/catalog"
-	"github.com/mohitmishra786/linux-distro-setup-in-mac/internal/report"
+	"github.com/mohitmishra786/distrolab/internal/catalog"
+	"github.com/mohitmishra786/distrolab/internal/report"
 )
 
 var (

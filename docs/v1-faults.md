@@ -1,6 +1,6 @@
 # Faults in version 1.0.7
 
-These faults were found by reading the source of version 1.0.7 on 2026-12-24. The script `tests/v1-faults/reproduce.sh` then showed each one by running that source, on `ubuntu-24.04` and `ubuntu-24.04-arm` ([workflow run](https://github.com/mohitmishra786/linux-distro-setup-in-mac/actions/runs/51433954158)). The extension faults run the extension's own compiled code against a small stand-in for the `vscode` module.
+These faults were found by reading the source of version 1.0.7 on 2026-12-24. The script `tests/v1-faults/reproduce.sh` then showed each one by running that source, on `ubuntu-24.04` and `ubuntu-24.04-arm` ([workflow run](https://github.com/mohitmishra786/distrolab/actions/runs/51433954158)). The extension faults run the extension's own compiled code against a small stand-in for the `vscode` module.
 
 | # | Fault | What the script saw |
 |---|---|---|

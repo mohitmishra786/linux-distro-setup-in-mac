@@ -7,23 +7,26 @@ import (
 
 func TestAllPassed(t *testing.T) {
 	for _, test := range []struct {
-		statuses []Status
-		want     bool
+		statuses     []Status
+		want, strict bool
 	}{
-		{[]Status{Pass, Pass}, true},
-		{[]Status{Pass, Unavailable}, true},
-		{[]Status{Unavailable, Unavailable}, false},
-		{[]Status{Pass, Fail}, false},
-		{[]Status{Pass, Timeout}, false},
-		{[]Status{Pass, Error}, false},
-		{nil, false},
+		{[]Status{Pass, Pass}, true, true},
+		{[]Status{Pass, Unavailable}, true, false},
+		{[]Status{Unavailable, Unavailable}, false, false},
+		{[]Status{Pass, Fail}, false, false},
+		{[]Status{Pass, Timeout}, false, false},
+		{[]Status{Pass, Error}, false, false},
+		{nil, false, false},
 	} {
 		var results []Result
 		for _, s := range test.statuses {
 			results = append(results, Result{Status: s})
 		}
-		if got := AllPassed(results); got != test.want {
+		if got := AllPassed(results, false); got != test.want {
 			t.Errorf("%v: got %v", test.statuses, got)
+		}
+		if got := AllPassed(results, true); got != test.strict {
+			t.Errorf("%v, strict: got %v", test.statuses, got)
 		}
 	}
 }

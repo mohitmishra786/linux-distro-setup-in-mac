@@ -7,7 +7,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mohitmishra786/linux-distro-setup-in-mac.git"
+    "url": "https://github.com/mohitmishra786/distrolab.git"
   },
   "engines": {
     "vscode": "^1.80.0"
