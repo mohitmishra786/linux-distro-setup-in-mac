@@ -253,7 +253,7 @@ func TestLibcDifference(t *testing.T) {
 func TestNativeArchitecture(t *testing.T) {
 	t.Parallel()
 	machine := map[string]string{"amd64": "x86_64\n", "arm64": "aarch64\n"}[runtime.GOARCH]
-	for _, r := range results(t, testdata, 0, "--", "uname", "-m") {
+	for _, r := range results(t, testdata, 0, "--lang", "c", "--", "uname", "-m") {
 		if r.Run.Stdout != machine || r.Emulated {
 			t.Errorf("%s: got %q, emulated %v", r.Distribution, r.Run.Stdout, r.Emulated)
 		}
@@ -319,7 +319,7 @@ int main(void) {
 
 func TestEndlessOutputIsCut(t *testing.T) {
 	t.Parallel()
-	for _, r := range results(t, testdata, 1, "--timeout", "5s", "--", "yes") {
+	for _, r := range results(t, testdata, 1, "--timeout", "5s", "--lang", "c", "--", "yes") {
 		if r.Status != report.Timeout || !r.Run.Truncated || len(r.Run.Stdout) != 1<<20 {
 			t.Errorf("%s: %s with %d bytes, truncated %v", r.Distribution, r.Status, len(r.Run.Stdout), r.Run.Truncated)
 		}
