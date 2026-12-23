@@ -8,9 +8,9 @@
 # REPRODUCED means the fault was seen, NOT REPRODUCED means it was not, and
 # SKIPPED means this machine cannot show it.
 
-set -u
+set -u -o pipefail
 
-V1_COMMIT=85807bfe
+V1_COMMIT=85807bf3b0693ddccad328583efc88c84b544db5
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$HERE" rev-parse --show-toplevel)"
 WORK="$(mktemp -d)"
@@ -19,7 +19,7 @@ STUBS="$WORK/stubs"
 MACHINE="$(uname -m)"
 
 mkdir -p "$V1" "$STUBS"
-git -C "$REPO" archive "$V1_COMMIT" | tar -x -C "$V1"
+git -C "$REPO" archive "$V1_COMMIT" | tar -x -C "$V1" || exit 1
 export COMPOSE_PROJECT_NAME="distrolab-v1-faults"
 
 # 1.0.7 calls the standalone docker-compose program. Hosts with only the
