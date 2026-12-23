@@ -69,7 +69,14 @@ Under the table is one line of explanation for each difference, and links to wha
 `distrolab check` takes a program that is already built. It compares the libraries and symbol versions the program needs with those in each distribution's plain image, then starts it there. A program built on Fedora that calls `pthread_gettid_np` gives this:
 
 ```text
-CHECKOUTPUT
+$ distrolab check ./gettid
+gettid: arm64 not PIE glibc 2.42 or newer, libraries: libc.so.6
+
+DISTRIBUTION   ARCH   RESULT  DETAIL
+ubuntu-24.04   arm64  fail    will not start: libc.so.6 has no version GLIBC_2.42, the newest is GLIBC_2.39. It is needed for pthread_gettid_np
+debian-stable  arm64  fail    will not start: libc.so.6 has no version GLIBC_2.42, the newest is GLIBC_2.41. It is needed for pthread_gettid_np
+fedora         arm64  pass    started
+alpine         arm64  fail    will not start: the dynamic loader /lib/ld-linux-aarch64.so.1 does not exist
 ```
 
 Without arguments the program is started with `--version`, and any exit status counts as started. Put arguments of your own after `--`, and then the program has to exit with status 0. A library that a package would add counts as missing.
