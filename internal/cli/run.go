@@ -177,6 +177,7 @@ func (f *runFlags) execute(cmd *cobra.Command, args []string, inspect bool) (*re
 		Version: versionString(),
 		Engine:  report.Engine{Name: eng.Name, Version: eng.Version, Arch: eng.Arch},
 		Project: target.Root,
+		Dir:     target.Dir,
 		Files:   target.Files,
 		Command: target.Command,
 		Passed:  report.AllPassed(results, f.strict),

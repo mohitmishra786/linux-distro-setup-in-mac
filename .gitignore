@@ -232,3 +232,6 @@ code/
 # The distrolab command
 /distrolab
 /build/
+
+# Release files
+/dist/

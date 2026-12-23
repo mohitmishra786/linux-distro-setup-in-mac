@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -507,6 +508,16 @@ func containers(t *testing.T, project string) []string {
 
 func TestInterruptLeavesNoContainers(t *testing.T) {
 	t.Parallel()
+	stopLeavesNoContainers(t, func(cmd *exec.Cmd, _ io.Closer) error { return cmd.Process.Signal(syscall.SIGINT) })
+}
+
+// The VS Code extension stops a run by closing the standard input.
+func TestClosedInputLeavesNoContainers(t *testing.T) {
+	t.Parallel()
+	stopLeavesNoContainers(t, func(_ *exec.Cmd, stdin io.Closer) error { return stdin.Close() })
+}
+
+func stopLeavesNoContainers(t *testing.T, stop func(*exec.Cmd, io.Closer) error) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -521,6 +532,11 @@ func TestInterruptLeavesNoContainers(t *testing.T) {
 
 	cmd := exec.Command(binary, "run", "--on", on, "hang.c")
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "DISTROLAB_STOP_WITH_STDIN=1")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +546,7 @@ func TestInterruptLeavesNoContainers(t *testing.T) {
 			t.Fatal("no container appeared")
 		}
 	}
-	if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
+	if err := stop(cmd, stdin); err != nil {
 		t.Fatal(err)
 	}
 	_ = cmd.Wait()
