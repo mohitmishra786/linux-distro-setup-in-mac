@@ -20,3 +20,9 @@ Each entry names the choice and the reason.
 5. **Gentoo has only C and C++.** Its image holds GCC. Other compilers would have to be built from source, which takes far longer than a run should.
 6. **Rolling releases have no end-of-life date.** Their base image is pinned, but the packages are those of the day the local image is built, because their mirrors keep no old versions.
 7. **openSUSE Leap is pinned to 16.1** instead of `latest`, so that a new release is a visible change in this repository.
+8. **The Homebrew formula and the Scoop manifest are not uploaded by the release workflow**, because this repository has no token for the other two. GoReleaser writes both files, and they are committed there by hand.
+9. **A calling program stops a run by closing the standard input**, with `DISTROLAB_STOP_WITH_STDIN=1`. Windows has no signal for this, and it also works when the caller crashes.
+10. **The extension has the checksums of the release built in.** A checksum file from the same place as the download would only show a damaged file, not a replaced one.
+11. **The extension's old commands and settings have no replacement under the old names.** They stood for containers that no longer exist. Its changelog has a table.
+12. **The GitHub Action has tags of its own, `action-v1`.** It holds the checksums of the release it installs, so it can only be written after that release, and a `v` tag would start another one.
+13. **`code/` stays.** It holds the maintainer's sample programs, not part of the old scripts.

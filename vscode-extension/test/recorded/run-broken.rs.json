@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "distrolab_version": "v0.0.0-20261223231959-811ca86e6310",
+  "engine": {
+    "name": "docker",
+    "version": "28.0.4",
+    "arch": "amd64"
+  },
+  "project": "/home/runner/work/distrolab/distrolab/vscode-extension/test/testdata",
+  "directory": ".",
+  "files": [
+    "./broken.rs"
+  ],
+  "passed": false,
+  "results": [
+    {
+      "distribution": "ubuntu-24.04",
+      "title": "Ubuntu 24.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the build ended with exit status 1",
+      "compiler": "rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)",
+      "build": {
+        "command": [
+          "rustc",
+          "-o",
+          "/out/broken",
+          "./broken.rs"
+        ],
+        "exit_code": 1,
+        "duration_seconds": 0.065154167,
+        "stdout": "",
+        "stderr": "error[E0425]: cannot find value `missing` in this scope\n --> ./broken.rs:3:20\n  |\n3 |     println!(\"{}\", missing);\n  |                    ^^^^^^^ not found in this scope\n\nerror: aborting due to previous error\n\nFor more information about this error, try `rustc --explain E0425`.\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "fedora",
+      "title": "Fedora 45",
+      "image": "docker.io/library/fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the build ended with exit status 1",
+      "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)",
+      "build": {
+        "command": [
+          "rustc",
+          "-o",
+          "/out/broken",
+          "./broken.rs"
+        ],
+        "exit_code": 1,
+        "duration_seconds": 0.074959529,
+        "stdout": "",
+        "stderr": "error[E0425]: cannot find value `missing` in this scope\n --> ./broken.rs:3:20\n  |\n3 |     println!(\"{}\", missing);\n  |                    ^^^^^^^ not found in this scope\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0425`.\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "alpine",
+      "title": "Alpine 3.25",
+      "image": "docker.io/library/alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the build ended with exit status 1",
+      "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25) (Alpine Linux Rust 1.100.1-r0)",
+      "build": {
+        "command": [
+          "rustc",
+          "-o",
+          "/out/broken",
+          "./broken.rs"
+        ],
+        "exit_code": 1,
+        "duration_seconds": 0.157851808,
+        "stdout": "",
+        "stderr": "error[E0425]: cannot find value `missing` in this scope\n --> ./broken.rs:3:20\n  |\n3 |     println!(\"{}\", missing);\n  |                    ^^^^^^^ not found in this scope\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0425`.\n",
+        "truncated": false
+      }
+    },
+    {
+      "distribution": "arch",
+      "title": "Arch Linux",
+      "image": "docker.io/library/archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "fail",
+      "reason": "the build ended with exit status 1",
+      "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25) (Arch Linux rust 1:1.100.1-2)",
+      "build": {
+        "command": [
+          "rustc",
+          "-o",
+          "/out/broken",
+          "./broken.rs"
+        ],
+        "exit_code": 1,
+        "duration_seconds": 0.104012261,
+        "stdout": "",
+        "stderr": "error[E0425]: cannot find value `missing` in this scope\n --> ./broken.rs:3:20\n  |\n3 |     println!(\"{}\", missing);\n  |                    ^^^^^^^ not found in this scope\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0425`.\n",
+        "truncated": false
+      }
+    }
+  ]
+}
