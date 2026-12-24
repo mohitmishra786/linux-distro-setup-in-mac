@@ -18,6 +18,7 @@ exports.run = async () => {
   const file = path.join(process.env.STORAGE, directory, process.platform === "win32" ? "distrolab.exe" : "distrolab");
   const printed = execFileSync(file, ["--version"], { encoding: "utf8" });
   console.log(printed);
+  // The version that the extension pins, which can be older than the newest release.
   assert.ok(printed.includes(directory.replace("distrolab-", "")));
 
   // The other runners have no engine for Linux containers.
@@ -29,8 +30,9 @@ exports.run = async () => {
     .update("distributions", ["alpine", "debian-stable"], vscode.ConfigurationTarget.Global);
   const source = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "hello.c");
   const run = await vscode.commands.executeCommand("distrolab.run", source);
-  console.log(JSON.stringify(run?.results.map((r) => [r.distribution, r.status])));
-  assert.deepEqual(run?.results.map((r) => r.status), ["pass", "pass"]);
+  const results = run?.results.map((r) => [r.distribution, r.status]);
+  console.log(JSON.stringify(results));
+  assert.deepEqual(results, [["alpine", "pass"], ["debian-stable", "pass"]]);
   const diff = await vscode.commands.executeCommand("distrolab.diff", source);
   assert.ok(diff?.properties.some((p) => p.name === "c library" && p.differs));
 };
