@@ -110,6 +110,22 @@ expected_differences = ["compiler", "c library"]
 
 The other settings are `compiler_args`, `program_args`, `lang`, `project`, `arch`, `jobs`, `memory`, `pids`, `network` and `strict`. They mean the same as the options.
 
+### In GitHub Actions
+
+The action installs the release that belongs to it, compares its checksum, runs the command and writes the result to the job's summary.
+
+```yaml
+runs-on: ubuntu-24.04    # or ubuntu-24.04-arm
+steps:
+  - uses: actions/checkout@v7
+  - uses: mohitmishra786/distrolab@action-v1
+    with:
+      command: diff      # run, diff or check
+      args: --on ubuntu-24.04,alpine hello.c
+```
+
+Without `args` it does what `distrolab.toml` says. An empty `command` only installs `distrolab` for later steps. The step fails when the command does.
+
 ### When something does not work
 
 Run `distrolab doctor` first. It tries what every run needs and says how to fix what fails. [Troubleshooting](docs/troubleshooting.md) covers the rest.
