@@ -19,22 +19,19 @@
 5. `check`, #25.
 6. `doctor` and the troubleshooting guide, #26. Issue #9 closed.
 7. The smaller images of #1.
-
-## Now
-
-- #27, the remaining distributions: 8 by default, 7 with `--on`.
-- #28, macOS with Docker in Colima.
-- #29, the release files.
-- The branch `extension`, extension 2.0.0.
+8. All 15 distributions: 8 by default, 7 with `--on`, #27.
+9. The release files, #29, and [v1.1.0](https://github.com/mohitmishra786/distrolab/releases/tag/v1.1.0) with its Homebrew formula and Scoop manifest. The workflow "Install" installs it with `go install ...@latest`, Homebrew, Scoop and from the archives.
+10. The GitHub Action, #31, tags `action-v1` and `action-v1.0.0`.
+11. The extension as a client of the command, old scripts and Compose file removed, #30, and [extension-v2.0.0](https://github.com/mohitmishra786/distrolab/releases/tag/extension-v2.0.0). Issues #3 and #11 closed.
+12. macOS with Docker in Colima on `macos-15-intel`, #28.
+13. The page for underTheHoodOfExecutables, [pull request 3](https://github.com/mohitmishra786/underTheHoodOfExecutables/pull/3) there.
 
 ## Next
 
-1. Release v1.1.0, Homebrew, Scoop, proof of `go install`
-2. Extension 2.0.0, old scripts removed, then close #3 and #11
-3. The GitHub Action
-4. The page for underTheHoodOfExecutables, pull request only
-5. Full CI and the final report
+Nothing is in progress. Two corrections on `main` are not in a release yet: the README inside the archives of v1.1.0 describes the old Compose setup, and `diff` introduces its links with "What the distributions say about their compiler's defaults", which some of the linked pages do not cover. The notes for 1.1.1 are in `docs/releases/v1.1.1.md`.
 
 ## Steps only the maintainer can do
 
 1. Publish the extension on the VS Code Marketplace. This needs the maintainer's token.
+2. Merge the pull request in underTheHoodOfExecutables, and allow GitHub Actions to create pull requests there.
+3. Decide about v1.1.1.

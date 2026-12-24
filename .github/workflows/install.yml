@@ -97,3 +97,22 @@ jobs:
           tar -xzf distrolab_*.tar.gz distrolab
           ./distrolab --version | grep -F "${tag#v}"
           ./distrolab doctor
+
+  action:
+    name: GitHub Action (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - run: |
+          echo '#include <stdio.h>' >hello.c
+          echo 'int main(void) { puts("hello"); }' >>hello.c
+      # By its tag, as the README says, not by a commit.
+      - uses: mohitmishra786/distrolab@action-v1
+        with:
+          command: diff
+          args: --on alpine,debian-stable hello.c
+      - run: distrolab --version
