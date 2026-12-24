@@ -1,0 +1,35 @@
+name: DistroLab
+description: Build and run a program on several Linux distributions, and see where it fails and what differs
+branding:
+  icon: layers
+  color: blue
+
+inputs:
+  command:
+    description: run, diff or check. Empty only installs distrolab.
+    default: run
+  args:
+    description: >-
+      Arguments for the command, such as "hello.c" or "--on alpine,fedora -- make
+      test". Quotes work as in a shell, and nothing is expanded. Empty uses
+      distrolab.toml.
+    default: ""
+  working-directory:
+    description: Where to run the command
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Install distrolab
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/action/install.sh"'
+
+    - name: Run distrolab
+      if: inputs.command != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        COMMAND: ${{ inputs.command }}
+        ARGS: ${{ inputs.args }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'

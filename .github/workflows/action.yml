@@ -1,0 +1,73 @@
+name: Action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    name: Action (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          command: diff
+          args: --on alpine,debian-stable testdata/libc/libc.c
+      - uses: ./
+        id: crash
+        continue-on-error: true
+        with:
+          args: --on alpine crash.c
+          working-directory: testdata/crash
+      - name: A failing program fails the step
+        run: test "$OUTCOME" = failure
+        env:
+          OUTCOME: ${{ steps.crash.outcome }}
+
+      # The runner removes a step's summary, so these call the script directly.
+      - name: The summary has the result
+        run: |
+          export GITHUB_STEP_SUMMARY=$RUNNER_TEMP/summary
+          COMMAND=diff ARGS="--on alpine,debian-stable testdata/libc/libc.c" action/run.sh
+          grep -Fx '### distrolab diff' "$GITHUB_STEP_SUMMARY"
+          grep -F '| c library | musl | glibc |' "$GITHUB_STEP_SUMMARY"
+          status=0
+          COMMAND=run ARGS="--on alpine testdata/crash/crash.c" action/run.sh || status=$?
+          test $status -eq 1
+          grep -F SIGSEGV "$GITHUB_STEP_SUMMARY"
+      - name: Arguments arrive unchanged
+        run: |
+          mkdir "$RUNNER_TEMP/fake"
+          printf '#!/bin/sh\nprintf "[%%s]" "$@"\n' >"$RUNNER_TEMP/fake/distrolab"
+          chmod +x "$RUNNER_TEMP/fake/distrolab"
+          export PATH=$RUNNER_TEMP/fake:$PATH GITHUB_STEP_SUMMARY=/dev/null COMMAND=run
+          expect() {
+            got=$(action/run.sh)
+            echo "$got"
+            test "$got" = "$1"
+          }
+          ARGS="hello.c -- 'two words;\$(id)' \"\" \"a\\\"b\" *" expect '[run][--format][markdown][hello.c][--][two words;$(id)][][a"b][*]'
+          ARGS="" expect '[run][--format][markdown]'
+      - name: Other commands and other runners are refused
+        run: |
+          ! COMMAND=clean ARGS="" action/run.sh >"$RUNNER_TEMP/out" || exit 1
+          grep -F 'Unknown command "clean"' "$RUNNER_TEMP/out"
+          ! RUNNER_OS=macOS action/install.sh >"$RUNNER_TEMP/out" || exit 1
+          grep -F 'needs a Linux runner' "$RUNNER_TEMP/out"
