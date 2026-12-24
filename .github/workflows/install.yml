@@ -116,3 +116,30 @@ jobs:
           command: diff
           args: --on alpine,debian-stable hello.c
       - run: distrolab --version
+
+  marketplace:
+    name: Extension from the Marketplace (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    defaults:
+      run:
+        shell: bash
+        working-directory: vscode-extension
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: The runner has no distrolab of its own
+        run: "! command -v distrolab"
+      - run: node test/published/run.mjs
+        if: runner.os != 'Linux'
+      - run: xvfb-run -a node test/published/run.mjs
+        if: runner.os == 'Linux'

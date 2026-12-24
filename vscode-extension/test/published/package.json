@@ -1,0 +1,7 @@
+{
+  "name": "published-test",
+  "publisher": "distrolab-test",
+  "version": "0.0.1",
+  "description": "Only a place for index.js, because VS Code runs tests from an extension under development.",
+  "engines": { "vscode": "^1.100.0" }
+}
