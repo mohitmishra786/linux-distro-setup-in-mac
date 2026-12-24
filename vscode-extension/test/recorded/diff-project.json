@@ -1,0 +1,674 @@
+{
+  "schema": 1,
+  "distrolab_version": "v0.0.0-20261223231959-811ca86e6310",
+  "engine": {
+    "name": "docker",
+    "version": "28.0.4",
+    "arch": "amd64"
+  },
+  "project": "/home/runner/work/distrolab/distrolab/vscode-extension/test/testdata",
+  "directory": ".",
+  "files": [
+    "./main.c"
+  ],
+  "passed": true,
+  "results": [
+    {
+      "distribution": "ubuntu-24.04",
+      "title": "Ubuntu 24.04 LTS",
+      "image": "docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "pass",
+      "compiler": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/main",
+          "./main.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.112449234,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/main"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.069334599,
+        "stdout": "glibc\ndone\n",
+        "stderr": "",
+        "truncated": false
+      },
+      "elf": {
+        "arch": "amd64",
+        "type": "PIE",
+        "interpreter": "/lib64/ld-linux-x86-64.so.2",
+        "libraries": [
+          "libc.so.6"
+        ],
+        "glibc": "2.34",
+        "relro": "full",
+        "bind_now": true,
+        "stack_protector": false,
+        "fortified": [],
+        "branch_protection": [
+          "IBT",
+          "SHSTK"
+        ],
+        "build_id": "41cdb1ba9da6024f2e837baebe7d084a123b5829",
+        "sections": {
+          ".bss": 8,
+          ".data": 16,
+          ".eh_frame": 172,
+          ".rodata": 15,
+          ".text": 278
+        }
+      },
+      "compiler_documentation": "https://documentation.ubuntu.com/security/security-features/process-memory/compiler-flags/"
+    },
+    {
+      "distribution": "fedora",
+      "title": "Fedora 45",
+      "image": "docker.io/library/fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "pass",
+      "compiler": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/main",
+          "./main.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.110299715,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/main"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.068629399,
+        "stdout": "glibc\ndone\n",
+        "stderr": "",
+        "truncated": false
+      },
+      "elf": {
+        "arch": "amd64",
+        "type": "not PIE",
+        "interpreter": "/lib64/ld-linux-x86-64.so.2",
+        "libraries": [
+          "libc.so.6"
+        ],
+        "glibc": "2.34",
+        "relro": "partial",
+        "bind_now": false,
+        "stack_protector": false,
+        "fortified": [],
+        "branch_protection": [],
+        "build_id": "6a8b68fea5b503308fe08ff507652c313561aa15",
+        "sections": {
+          ".bss": 4,
+          ".data": 4,
+          ".eh_frame": 164,
+          ".rodata": 27,
+          ".text": 277
+        }
+      },
+      "compiler_documentation": "https://developers.redhat.com/blog/2018/03/21/compiler-and-linker-flags-gcc"
+    },
+    {
+      "distribution": "alpine",
+      "title": "Alpine 3.25",
+      "image": "docker.io/library/alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "pass",
+      "compiler": "gcc (Alpine 15.2.0) 15.2.0",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/main",
+          "./main.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.11395845,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/main"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.075792468,
+        "stdout": "not glibc\ndone\n",
+        "stderr": "",
+        "truncated": false
+      },
+      "elf": {
+        "arch": "amd64",
+        "type": "PIE",
+        "interpreter": "/lib/ld-musl-x86_64.so.1",
+        "libraries": [
+          "libc.musl-x86_64.so.1"
+        ],
+        "relro": "full",
+        "bind_now": true,
+        "stack_protector": false,
+        "fortified": [],
+        "branch_protection": [],
+        "build_id": "22186e976335ace6c05d4003c57088cb931d1db5",
+        "sections": {
+          ".bss": 80,
+          ".data": 8,
+          ".eh_frame": 100,
+          ".rodata": 15,
+          ".text": 366
+        }
+      },
+      "compiler_documentation": "https://github.com/alpinelinux/aports/blob/master/main/gcc/APKBUILD"
+    },
+    {
+      "distribution": "arch",
+      "title": "Arch Linux",
+      "image": "docker.io/library/archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334",
+      "arch": "amd64",
+      "emulated": false,
+      "status": "pass",
+      "compiler": "gcc (GCC) 16.2.1 20260810",
+      "build": {
+        "command": [
+          "gcc",
+          "-o",
+          "/out/main",
+          "./main.c"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.106351171,
+        "stdout": "",
+        "stderr": "",
+        "truncated": false
+      },
+      "run": {
+        "command": [
+          "/out/main"
+        ],
+        "exit_code": 0,
+        "duration_seconds": 0.071578849,
+        "stdout": "glibc\ndone\n",
+        "stderr": "",
+        "truncated": false
+      },
+      "elf": {
+        "arch": "amd64",
+        "type": "PIE",
+        "interpreter": "/lib64/ld-linux-x86-64.so.2",
+        "libraries": [
+          "libc.so.6"
+        ],
+        "glibc": "2.34",
+        "relro": "partial",
+        "bind_now": false,
+        "stack_protector": false,
+        "fortified": [],
+        "branch_protection": [],
+        "build_id": "35da38d29a395f04726720356a1e11b5d7079ec9",
+        "sections": {
+          ".bss": 8,
+          ".data": 16,
+          ".eh_frame": 124,
+          ".rodata": 15,
+          ".text": 290
+        }
+      },
+      "compiler_documentation": "https://wiki.archlinux.org/title/Arch_package_guidelines/Security"
+    }
+  ],
+  "properties": [
+    {
+      "name": "compiler",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "gcc 13.3.0",
+          "distributions": [
+            "ubuntu-24.04"
+          ]
+        },
+        {
+          "value": "gcc 16.2.1",
+          "distributions": [
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "gcc 15.2.0",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "Each distribution packages its own version of the compiler."
+    },
+    {
+      "name": "type",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "PIE",
+          "distributions": [
+            "ubuntu-24.04",
+            "alpine",
+            "arch"
+          ]
+        },
+        {
+          "value": "not PIE",
+          "distributions": [
+            "fedora"
+          ]
+        }
+      ],
+      "explanation": "GCC makes position independent executables (PIE) by default only when the distribution configures it with --enable-default-pie."
+    },
+    {
+      "name": "c library",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "glibc",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "musl",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "The C library brings its own dynamic loader, and some functions behave differently in musl and glibc."
+    },
+    {
+      "name": "interpreter",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "/lib64/ld-linux-x86-64.so.2",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "/lib/ld-musl-x86_64.so.1",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "The C library and the architecture decide where the dynamic loader is. A program starts only where its loader exists at this path."
+    },
+    {
+      "name": "libraries",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "libc.so.6",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "libc.musl-x86_64.so.1",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "These are the names the linker recorded. The program starts only where all of them exist."
+    },
+    {
+      "name": "glibc needed",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "2.34",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "none",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "A program uses the newest version of each function that glibc had where it was built, and does not start with an older glibc."
+    },
+    {
+      "name": "relro",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "full",
+          "distributions": [
+            "ubuntu-24.04",
+            "alpine"
+          ]
+        },
+        {
+          "value": "partial",
+          "distributions": [
+            "fedora",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "Full RELRO makes the table of function addresses read-only after start. It needs immediate binding."
+    },
+    {
+      "name": "binding",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "immediate",
+          "distributions": [
+            "ubuntu-24.04",
+            "alpine"
+          ]
+        },
+        {
+          "value": "lazy",
+          "distributions": [
+            "fedora",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "With immediate binding (-z now) the loader resolves every function at start. Some distributions make it the default."
+    },
+    {
+      "name": "stack protector",
+      "differs": false,
+      "expected": false,
+      "values": [
+        {
+          "value": "no",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "alpine",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "GCC adds stack checks by default only when the distribution turns them on. Functions without a local array get none in either case."
+    },
+    {
+      "name": "fortify",
+      "differs": false,
+      "expected": false,
+      "values": [
+        {
+          "value": "none",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "alpine",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "Checked functions such as __printf_chk replace the plain ones when _FORTIFY_SOURCE is set and optimization is on. Some distributions set it by default."
+    },
+    {
+      "name": "branch protection",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "IBT, SHSTK",
+          "distributions": [
+            "ubuntu-24.04"
+          ]
+        },
+        {
+          "value": "none",
+          "distributions": [
+            "fedora",
+            "alpine",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "The linker marks a program for IBT and SHSTK (x86) or BTI and PAC (Arm) only when the compiler and the C library's startup files all support it."
+    },
+    {
+      "name": "build id",
+      "differs": false,
+      "expected": false,
+      "values": [
+        {
+          "value": "20 bytes",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "alpine",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "The linker writes a build ID when the distribution configures GCC to ask for one."
+    },
+    {
+      "name": "size of .text",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "278",
+          "distributions": [
+            "ubuntu-24.04"
+          ]
+        },
+        {
+          "value": "277",
+          "distributions": [
+            "fedora"
+          ]
+        },
+        {
+          "value": "366",
+          "distributions": [
+            "alpine"
+          ]
+        },
+        {
+          "value": "290",
+          "distributions": [
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "Sizes follow from the compiler version, its default options and the startup files."
+    },
+    {
+      "name": "size of .rodata",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "15",
+          "distributions": [
+            "ubuntu-24.04",
+            "alpine",
+            "arch"
+          ]
+        },
+        {
+          "value": "27",
+          "distributions": [
+            "fedora"
+          ]
+        }
+      ],
+      "explanation": "Sizes follow from the compiler version, its default options and the startup files."
+    },
+    {
+      "name": "size of .data",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "16",
+          "distributions": [
+            "ubuntu-24.04",
+            "arch"
+          ]
+        },
+        {
+          "value": "4",
+          "distributions": [
+            "fedora"
+          ]
+        },
+        {
+          "value": "8",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "Sizes follow from the compiler version, its default options and the startup files."
+    },
+    {
+      "name": "size of .bss",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "8",
+          "distributions": [
+            "ubuntu-24.04",
+            "arch"
+          ]
+        },
+        {
+          "value": "4",
+          "distributions": [
+            "fedora"
+          ]
+        },
+        {
+          "value": "80",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "Sizes follow from the compiler version, its default options and the startup files."
+    },
+    {
+      "name": "size of .eh_frame",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "172",
+          "distributions": [
+            "ubuntu-24.04"
+          ]
+        },
+        {
+          "value": "164",
+          "distributions": [
+            "fedora"
+          ]
+        },
+        {
+          "value": "100",
+          "distributions": [
+            "alpine"
+          ]
+        },
+        {
+          "value": "124",
+          "distributions": [
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "Sizes follow from the compiler version, its default options and the startup files."
+    },
+    {
+      "name": "exit status",
+      "differs": false,
+      "expected": false,
+      "values": [
+        {
+          "value": "0",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "alpine",
+            "arch"
+          ]
+        }
+      ],
+      "explanation": "The program itself behaved differently."
+    },
+    {
+      "name": "output",
+      "differs": true,
+      "expected": false,
+      "values": [
+        {
+          "value": "2 lines, sha256 8467d78f",
+          "distributions": [
+            "ubuntu-24.04",
+            "fedora",
+            "arch"
+          ]
+        },
+        {
+          "value": "2 lines, sha256 69dd18db",
+          "distributions": [
+            "alpine"
+          ]
+        }
+      ],
+      "explanation": "The program itself behaved differently. First difference, line 1: \"glibc\" on ubuntu-24.04, \"not glibc\" on alpine."
+    }
+  ]
+}

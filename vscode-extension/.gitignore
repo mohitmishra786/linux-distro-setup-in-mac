@@ -1,6 +1,8 @@
 node_modules/
-out/
-*.vsix
+dist/
+dist-test/
 .vscode-test/
-.DS_Store
-
+*.vsix
+/test/fake/fake
+/test/fake/fake.exe
+!package-lock.json

@@ -1,6 +1,6 @@
 # Issue triage, 2026-12-24
 
-The maintainer agreed to this proposal for the 16 issues that were open. Those marked "fixed" or "close" were closed after #22. #3 and #11 wait for the removal of the old scripts, and #9 for `distrolab doctor`.
+The maintainer agreed to this proposal for the 16 issues that were open. Those marked "fixed" or "close" were closed after #22. #9 was closed after #26, which added `distrolab doctor`. #3 and #11 were closed when the old scripts were removed.
 
 | Issue | Proposal | Reason |
 |---|---|---|

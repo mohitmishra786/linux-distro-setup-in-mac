@@ -1,0 +1,112 @@
+name: Extension
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: vscode-extension
+
+jobs:
+  test:
+    name: Extension (${{ matrix.runner }}, VS Code ${{ matrix.vscode }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, windows-2025]
+        vscode: [stable]
+        include:
+          # The oldest version that package.json allows.
+          - { runner: ubuntu-24.04, vscode: 1.100.0 }
+    env:
+      VSCODE_VERSION: ${{ matrix.vscode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - run: npm test
+        if: runner.os != 'Linux'
+      - run: xvfb-run -a npm test
+        if: runner.os == 'Linux'
+
+  real:
+    name: Extension with the real command
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
+      - run: go build -o /tmp/distrolab ../cmd/distrolab
+      - name: Build the images first
+        run: /tmp/distrolab run test/testdata/main.c
+      - run: mkdir /tmp/screenshots && xvfb-run -a -s "-screen 0 1280x800x24" npm test
+        env:
+          DISTROLAB_REAL: /tmp/distrolab
+          SCREENSHOTS: /tmp/screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: /tmp/screenshots
+
+  package:
+    name: Extension package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - run: npm run package
+      - name: The package holds only what it needs
+        run: |
+          unzip -l distrolab.vsix
+          ls -l distrolab.vsix
+          ! unzip -l distrolab.vsix | grep -E '\.sh$|compose|Makefile|node_modules|\.ts$'
+      - name: The pictures are where the packaged README looks for them
+        run: |
+          unzip -p distrolab.vsix extension/readme.md | grep -oE '/raw/HEAD/[^)]+' | sed 's|/raw/HEAD/|../|' >pictures
+          test "$(wc -l <pictures)" -eq 3
+          xargs ls -l <pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: vscode-extension/distrolab.vsix

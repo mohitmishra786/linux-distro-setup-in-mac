@@ -1,0 +1,54 @@
+name: Extension release
+
+# Tags such as extension-v2.0.0 release the VS Code extension on GitHub. The
+# Marketplace needs a token that this repository does not have, so the package
+# is published there by hand.
+
+on:
+  push:
+    tags:
+      - "extension-v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: vscode-extension
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The tag names the version in package.json
+        run: test "extension-v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: xvfb-run -a npm test
+      - run: npm run package
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=distrolab-${GITHUB_REF_NAME#extension-v}.vsix
+          mv distrolab.vsix "$file"
+          sha256sum "$file" >"$file.sha256"
+          # The section of this version in the changelog.
+          awk -v version="## ${GITHUB_REF_NAME#extension-v}" '$0 == version {on = 1; next} /^## / {on = 0} on' CHANGELOG.md >notes.md
+          test -s notes.md
+          # "Latest" stays with the command, whose releases people download.
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "VS Code extension ${GITHUB_REF_NAME#extension-v}" --notes-file notes.md \
+            "$file" "$file.sha256"
