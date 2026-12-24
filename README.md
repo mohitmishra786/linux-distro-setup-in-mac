@@ -142,7 +142,7 @@ Run `distrolab doctor` first. It tries what every run needs and says how to fix 
 
 ## VS Code
 
-The [extension](vscode-extension/README.md) runs and compares the open file or the project. It shows the results in a view, compiler errors in the Problems panel, and two outputs side by side.
+Install [DistroLab](https://marketplace.visualstudio.com/items?itemName=mohitmishra.distrolab) from the Marketplace, or with `code --install-extension mohitmishra.distrolab`. The [extension](vscode-extension/README.md) runs and compares the open file or the project. It shows the results in a view, compiler errors in the Problems panel, and two outputs side by side.
 
 ## Development
 
