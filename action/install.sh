@@ -2,10 +2,10 @@
 # Installs the release that belongs to this version of the action.
 set -euo pipefail
 
-version=1.1.0
+version=1.1.1
 case "$RUNNER_OS-$RUNNER_ARCH" in
-    Linux-X64) arch=amd64 sum=30abea335415c184238d4b6f3a1cfcf829e05fc2c617a0e95db2cb4e47a34534 ;;
-    Linux-ARM64) arch=arm64 sum=6965263e66a7eb64aa49860c44a19535a184a18c7e28ae365fbe7170816fa4cf ;;
+    Linux-X64) arch=amd64 sum=747b22f5be6e4b94bdf769aadd91e984a3fd55debdc2660f0ce2c9e7153475bb ;;
+    Linux-ARM64) arch=arm64 sum=c220e0b7a96a35150b0d80ab3b9da4779bdf88e260ec3075395c4af042e20809 ;;
     *)
         echo "::error::The DistroLab action needs a Linux runner on x86-64 or Arm64."
         exit 1

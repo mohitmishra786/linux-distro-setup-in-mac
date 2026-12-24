@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The extension downloads `distrolab` 1.1.1.
+
 ## 2.0.0
 
 The extension is new. It uses the `distrolab` command instead of its own shell scripts and Docker Compose file.
