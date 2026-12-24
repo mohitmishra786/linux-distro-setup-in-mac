@@ -153,7 +153,7 @@ go test ./...                                                  # no container en
 DISTROLAB_TEST_ON=alpine go test -tags integration ./integration  # needs Docker or Podman
 ```
 
-CI runs the integration tests for every distribution in the list on x86-64 and Arm64, with Docker. Alpine and Fedora are tested with Podman too. On Windows only the tests with a stand-in for the engine run.
+CI runs the integration tests for every distribution in the list on x86-64 and Arm64, with Docker. Alpine and Fedora are tested with Podman too. On macOS they run for Alpine with Docker in Colima, on an Intel runner. On Windows only the tests with a stand-in for the engine run.
 
 `docs/v1-faults.md` lists the faults of version 1.0.7, which was a set of shell scripts, and the test that covers each of them now. `code/` holds sample programs from that time.
 

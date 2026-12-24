@@ -88,7 +88,8 @@ jobs:
   integration:
     name: ${{ matrix.distribution }} (${{ matrix.runner }}, ${{ matrix.engine }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    # The openSUSE mirrors sometimes need ten minutes for one image.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

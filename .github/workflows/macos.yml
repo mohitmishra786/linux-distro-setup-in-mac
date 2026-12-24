@@ -1,0 +1,72 @@
+name: macOS
+
+# The hosted Arm Macs cannot start a virtual machine, so this runs on Intel.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  colima:
+    name: Docker in Colima (macos-15-intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      DISTROLAB_TEST_ON: alpine
+      DISTROLAB_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+      # Homebrew took 13 minutes to install these on this runner.
+      - name: Install Docker and Colima
+        run: |
+          mkdir -p ~/colima/bin ~/.docker/cli-plugins ~/distrolab-tmp && cd ~/colima
+          curl --fail --silent --show-error --location --remote-name-all \
+            https://github.com/lima-vm/lima/releases/download/v2.3.1/lima-2.3.1-Darwin-x86_64.tar.gz \
+            https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-x86_64 \
+            https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.darwin-amd64 \
+            https://download.docker.com/mac/static/stable/x86_64/docker-29.10.2.tgz
+          shasum -a 256 --check <<'SUMS'
+          56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf  lima-2.3.1-Darwin-x86_64.tar.gz
+          3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b  colima-Darwin-x86_64
+          52f6c18ba57d1d103aaaecd9c38087af124909c83aa8aa66fd6f130fc6c0619d  buildx-v0.39.1.darwin-amd64
+          9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d  docker-29.10.2.tgz
+          SUMS
+          tar -xzf lima-2.3.1-Darwin-x86_64.tar.gz
+          tar -xzf docker-29.10.2.tgz && mv docker/docker bin/
+          mv colima-Darwin-x86_64 bin/colima && mv buildx-v0.39.1.darwin-amd64 ~/.docker/cli-plugins/docker-buildx
+          chmod +x bin/colima ~/.docker/cli-plugins/docker-buildx
+          echo "$HOME/colima/bin" >>"$GITHUB_PATH"
+      - name: Start Colima
+        run: |
+          colima start --vm-type vz --cpu 3 --memory 6 --disk 20 || {
+            cat ~/.colima/_lima/colima/*.log
+            exit 1
+          }
+          docker version
+      - run: go build -o /tmp/distrolab ./cmd/distrolab
+      - run: /tmp/distrolab doctor
+      - run: /tmp/distrolab run --on alpine testdata/libc/libc.c
+      - name: Build the other images first
+        run: |
+          cd testdata/languages
+          for file in hello.go hello.rs; do
+            /tmp/distrolab run --on alpine --project . --timeout 5m "$file"
+          done
+      - name: Integration tests
+        # Colima shares only the home directory with its virtual machine.
+        run: TMPDIR="$HOME/distrolab-tmp" go test -tags integration -skip TestDefaultSet -v -parallel 2 -timeout 15m ./integration
+      - run: /tmp/distrolab clean
