@@ -24,13 +24,9 @@
 10. The GitHub Action, #31, tags `action-v1` and `action-v1.0.0`.
 11. The extension as a client of the command, old scripts and Compose file removed, #30, and [extension-v2.0.0](https://github.com/mohitmishra786/distrolab/releases/tag/extension-v2.0.0). Issues #3 and #11 closed. Published on the VS Code Marketplace on 2026-12-24.
 12. macOS with Docker in Colima on `macos-15-intel`, #28.
-13. The page for underTheHoodOfExecutables, [pull request 3](https://github.com/mohitmishra786/underTheHoodOfExecutables/pull/3) there.
+13. The page for underTheHoodOfExecutables, [pull request 3](https://github.com/mohitmishra786/underTheHoodOfExecutables/pull/3) there, merged.
+14. [v1.1.1](https://github.com/mohitmishra786/distrolab/releases/tag/v1.1.1), which corrects the README in the archives and one sentence of `diff`. The action and the extension's sources use it.
 
 ## Next
 
-Nothing is in progress. Two corrections on `main` are not in a release yet: the README inside the archives of v1.1.0 describes the old Compose setup, and `diff` introduces its links with "What the distributions say about their compiler's defaults", which some of the linked pages do not cover. The notes for 1.1.1 are in `docs/releases/v1.1.1.md`.
-
-## Steps only the maintainer can do
-
-1. Merge the pull request in underTheHoodOfExecutables, and allow GitHub Actions to create pull requests there.
-2. Decide about v1.1.1.
+Nothing is in progress. The published extension 2.0.0 downloads v1.1.0. The next extension release will download v1.1.1.
